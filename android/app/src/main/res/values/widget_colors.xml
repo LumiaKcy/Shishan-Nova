@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 课程表小部件：华农绿 #00712F 为主色，浅色底。深色模式见 values-night。 -->
+    <color name="widget_bg">#F2F8F1</color>
+    <color name="widget_card">#E3EFE2</color>
+    <color name="widget_text">#18201A</color>
+    <color name="widget_muted">#526054</color>
+    <color name="widget_primary">#00712F</color>
+    <color name="widget_on_primary">#FFFFFF</color>
+    <color name="widget_chip">#C7EBCD</color>
+    <color name="widget_on_chip">#00391A</color>
+</resources>

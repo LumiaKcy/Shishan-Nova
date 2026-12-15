@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_small_label">下一节课</string>
+    <string name="widget_small_desc">正在上或下一节课的名称、时间与教室</string>
+    <string name="widget_medium_label">今日课表</string>
+    <string name="widget_medium_desc">今天接下来的课程；上完后显示明天的安排</string>
+    <string name="widget_not_ready">还没有课表</string>
+    <string name="widget_not_ready_hint">打开狮山日日新，登录并导入课表</string>
+</resources>

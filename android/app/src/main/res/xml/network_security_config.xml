@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <!-- These official services still publish their result pages over HTTP. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">byjxyt.hzau.edu.cn</domain>
+        <domain includeSubdomains="false">jwgl.hzau.edu.cn</domain>
+        <domain includeSubdomains="false">218.199.76.7</domain>
+    </domain-config>
+</network-security-config>

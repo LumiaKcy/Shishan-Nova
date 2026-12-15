@@ -1,0 +1,124 @@
+import 'package:flutter/material.dart';
+
+class SchoolPasswordForm extends StatefulWidget {
+  const SchoolPasswordForm({
+    super.key,
+    required this.ready,
+    required this.submitting,
+    required this.onSubmit,
+    required this.onOpenPage,
+  });
+
+  final bool ready;
+  final bool submitting;
+  final void Function(String account, String password) onSubmit;
+  final VoidCallback? onOpenPage;
+
+  @override
+  State<SchoolPasswordForm> createState() => _SchoolPasswordFormState();
+}
+
+class _SchoolPasswordFormState extends State<SchoolPasswordForm> {
+  final _form = GlobalKey<FormState>();
+  final _account = TextEditingController();
+  final _password = TextEditingController();
+  bool _obscure = true;
+
+  void _submit() {
+    if (!widget.ready || widget.submitting || !_form.currentState!.validate()) {
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    final password = _password.text;
+    _password.clear();
+    widget.onSubmit(_account.text.trim(), password);
+  }
+
+  @override
+  void dispose() {
+    _account.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Theme.of(context).colorScheme.surface,
+    child: Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Form(
+            key: _form,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '华农统一身份认证',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 20),
+                TextFormField(
+                  controller: _account,
+                  decoration: const InputDecoration(
+                    labelText: '学校账号',
+                    border: OutlineInputBorder(),
+                  ),
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textInputAction: TextInputAction.next,
+                  enabled: !widget.submitting,
+                  validator: (text) =>
+                      text?.trim().isNotEmpty == true ? null : '请输入学校账号',
+                ),
+                const SizedBox(height: 14),
+                TextFormField(
+                  controller: _password,
+                  decoration: InputDecoration(
+                    labelText: '密码',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      tooltip: _obscure ? '显示密码' : '隐藏密码',
+                      onPressed: () => setState(() => _obscure = !_obscure),
+                      icon: Icon(
+                        _obscure
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                      ),
+                    ),
+                  ),
+                  obscureText: _obscure,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  enabled: !widget.submitting,
+                  textInputAction: TextInputAction.done,
+                  onFieldSubmitted: (_) => _submit(),
+                  validator: (text) =>
+                      text?.isNotEmpty == true ? null : '请输入密码',
+                ),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: widget.ready && !widget.submitting
+                      ? _submit
+                      : null,
+                  child: Text(
+                    widget.submitting
+                        ? '学校正在验证…'
+                        : widget.ready
+                        ? '登录'
+                        : '正在连接学校…',
+                  ),
+                ),
+                TextButton(
+                  onPressed: widget.submitting ? null : widget.onOpenPage,
+                  child: const Text('在学校页面登录'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}

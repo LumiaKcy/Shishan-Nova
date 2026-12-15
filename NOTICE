@@ -1,0 +1,26 @@
+狮山日日新
+Copyright 2026 狮山日日新 contributors
+
+本项目代码以 Apache License 2.0 发布，见 LICENSE。
+本项目是独立的第三方客户端，与华中农业大学及其各部门无隶属或授权关系。
+学校名称、标识、网页内容和数据的权利归学校或相应权利人所有。
+
+第三方内容：
+
+- 校园地图 assets/campus.json
+  © OpenStreetMap contributors，按 Open Database License (ODbL) 1.0 提供。
+  https://www.openstreetmap.org/copyright
+  该文件不适用本项目的 Apache 许可证，修改后再分发须遵守 ODbL。
+
+- 导航图标 assets/fonts/NavSymbols.ttf
+  取自 Google Material Symbols Rounded 的三个图标，已做子集化并固定部分字体轴。
+  Apache License 2.0，见 assets/fonts/NavSymbols-LICENSE.txt。
+  https://github.com/google/material-design-icons
+
+- 动效弹簧参数取自 AndroidX Compose Material 3（Apache License 2.0）。
+- 液态玻璃底栏的配色与模糊参数参考 miuix（Apache License 2.0）。
+
+- 内置校巴站点 lib/services/bundled_stations.dart
+  来自学校公开的校巴站点信息，仅作离线参考。
+
+其余依赖见 pubspec.yaml，各自适用其许可证。

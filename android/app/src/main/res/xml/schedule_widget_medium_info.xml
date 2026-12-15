@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 课程表小部件（4×2）。minWidth/minHeight 按 70×格数−30dp 计算，兼容 Android 11 及以下桌面；
+     targetCell* 供 Android 12+ 与澎湃 OS 小部件选择器按格子摆放。 -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="110dp"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_schedule_medium"
+    android:previewLayout="@layout/widget_schedule_medium_preview"
+    android:previewImage="@drawable/widget_preview_medium"
+    android:description="@string/widget_medium_desc"
+    android:widgetCategory="home_screen" />
