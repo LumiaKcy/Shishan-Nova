@@ -6,6 +6,25 @@
 
 当前版本：0.9.5
 
+## 截图
+
+<p align="center">
+  <img src="docs/screenshots/today.png" width="24%" alt="今天">
+  <img src="docs/screenshots/timetable.png" width="24%" alt="课表">
+  <img src="docs/screenshots/exams.png" width="24%" alt="考试">
+  <img src="docs/screenshots/bus.png" width="24%" alt="实时校巴">
+</p>
+
+平板布局：
+
+<p align="center">
+  <img src="docs/screenshots/tablet-today.png" width="32%" alt="平板：今天">
+  <img src="docs/screenshots/tablet-timetable.png" width="32%" alt="平板：课表">
+  <img src="docs/screenshots/tablet-exams.png" width="32%" alt="平板：考试双栏">
+</p>
+
+课表与考试为演示数据，地图 © OpenStreetMap contributors。
+
 ## 功能
 
 - **课表**：从学校教务导入，离线查看；可手动添加课程、导出日历，并有桌面小部件
