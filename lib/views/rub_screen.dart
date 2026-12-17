@@ -218,7 +218,7 @@ class _RubScreenState extends State<RubScreen> {
           const EmptyState(
             icon: Icons.event_busy_outlined,
             title: '暂无上课安排',
-            subtitle: '接口未返回该教学班的安排，可稍后刷新。',
+            subtitle: '学校暂未提供该教学班的安排',
           ),
         if (detail != null) ...[
           if (course.sourceSchedule.isNotEmpty)
@@ -294,10 +294,7 @@ class _RubScreenState extends State<RubScreen> {
           ],
         ],
         const SizedBox(height: 16),
-        const Text(
-          '课程安排以教学单位为准。旁听请先征得任课教师同意，实验等课程可能不适合旁听。',
-          style: TextStyle(fontSize: 12),
-        ),
+        const Text('旁听请先征得任课教师同意', style: TextStyle(fontSize: 12)),
       ],
     );
   }
@@ -397,7 +394,7 @@ class _RubScreenState extends State<RubScreen> {
               const EmptyState(
                 icon: Icons.menu_book_rounded,
                 title: '找一门想听的课',
-                subtitle: '输入关键词查询学校公开排课，点击结果查看完整上课安排。',
+                subtitle: '搜索学校公开排课',
               ),
           ],
         );
@@ -424,7 +421,7 @@ class _RubScreenState extends State<RubScreen> {
                       Expanded(
                         flex: 6,
                         child: _selected == null
-                            ? const Center(child: Text('选择课程查看上课安排'))
+                            ? const Center(child: Text('未选择课程'))
                             : _details(),
                       ),
                     ],

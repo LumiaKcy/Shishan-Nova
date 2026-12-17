@@ -1,19 +1,83 @@
-// 悬浮液态玻璃底栏。规格取自妙腕桌面手机端的 LiquidGlassBar（miuix 柔光玻璃配方）：
-// 64dp 高的居中胶囊，白色（深色为近黑）罩在加饱和的强模糊背景上，选中项是一枚
-// 可按压、可拖动的浅灰药丸。Flutter 没有等价的边缘折射，这一项未移植。
-import 'dart:ui' show ImageFilter, lerpDouble;
+// 悬浮液态玻璃底栏，材质与动效移植自 miuix 的 GlassNavigationBar
+// （https://github.com/compose-miuix-ui/miuix，Apache-2.0）：模糊后的背景在胶囊边缘
+// 折射，再叠三层混色和双光源棱边；指示胶囊的前后两缘用不同弹簧，移动时会被拉长。
+// 着色器滤镜只有 Impeller 支持，其他渲染后端退回加饱和的模糊玻璃。
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 
 import '../theme/motion.dart';
 import 'navigation_icon.dart';
 
-import 'package:flutter/physics.dart';
-
-const glassBarHeight = 64.0;
+const glassBarHeight = 56.0;
 const glassBarBottomMargin = 12.0;
-const _barInset = 4.0;
-const _maxTabWidth = 72.0;
+const _contentPadding = 8.0;
+
+/// 指示胶囊比标签格每侧多出的宽度。
+const _overhang = 5.0;
+const _indicatorInset = 3.0;
+const _maxTabWidth = 88.0;
+
+// 模糊半径 20dp 按 miuix 的 0.45 换算为 sigma；边带与厚度由 3x 像素换算为 dp。
+const _blurSigma = 9.0;
+const _lensEdge = 20.0;
+const _lensThickness = 80 / 3;
+
+SpringDescription _spring(double damping, double response) =>
+    SpringDescription.withDampingRatio(
+      mass: 1,
+      stiffness: math.pow(2 * math.pi / response, 2).toDouble(),
+      ratio: damping,
+    );
+final _leadSpring = _spring(.7, .4);
+final _trailSpring = _spring(.75, .5);
+final _dragSpring = _spring(1, .15);
+final _dragTrailSpring = _spring(1, .3);
+
+/// 目标可以中途改变的弹簧，按帧向前推算，用于跟手。
+class _FollowSimulation extends Simulation {
+  SpringDescription spring = _dragSpring;
+  double target = 0;
+  bool active = false;
+  double _x = 0, _v = 0, _time = 0;
+
+  void start(double x, double velocity) {
+    _x = x;
+    _v = velocity;
+    _time = 0;
+    active = true;
+  }
+
+  void _advance(double time) {
+    final dt = time - _time;
+    if (dt <= 0) return;
+    final step = SpringSimulation(spring, _x, target, _v);
+    _x = step.x(dt);
+    _v = step.dx(dt);
+    _time = time;
+  }
+
+  @override
+  double x(double time) {
+    _advance(time);
+    return _x;
+  }
+
+  @override
+  double dx(double time) {
+    _advance(time);
+    return _v;
+  }
+
+  @override
+  bool isDone(double time) {
+    _advance(time);
+    return (_x - target).abs() < .001 && _v.abs() < .01;
+  }
+}
 
 // 亮度 +0.06、饱和度 1.35：底下的内容透成柔和的色块而不是形状。
 const _saturation = 1.35;
@@ -44,6 +108,14 @@ const _softLight = ColorFilter.matrix(<double>[
   0,
 ]);
 
+/// 两个着色器整个进程只编译一次；加载失败时保持模糊玻璃。
+Future<(ui.FragmentProgram, ui.FragmentProgram)>? _programs;
+Future<(ui.FragmentProgram, ui.FragmentProgram)> _loadPrograms() =>
+    _programs ??= (
+      ui.FragmentProgram.fromAsset('shaders/glass_backdrop.frag'),
+      ui.FragmentProgram.fromAsset('shaders/glass_edge.frag'),
+    ).wait;
+
 class GlassNavBar extends StatefulWidget {
   final List<NavTab> tabs;
   final int selectedIndex;
@@ -62,101 +134,249 @@ class GlassNavBar extends StatefulWidget {
 
 class _GlassNavBarState extends State<GlassNavBar>
     with TickerProviderStateMixin {
-  /// 药丸位置，单位是「第几个标签」，拖动时为小数。
-  late final AnimationController _position = AnimationController.unbounded(
+  /// 指示胶囊左右两缘，单位是「第几个标签」，窗口变宽变窄时不用重算。
+  late final AnimationController _left = AnimationController.unbounded(
     vsync: this,
     value: widget.selectedIndex.toDouble(),
   );
-
-  /// 手指按在底栏上：药丸变深、略微变宽。
+  late final AnimationController _right = AnimationController.unbounded(
+    vsync: this,
+    value: widget.selectedIndex + 1.0,
+  );
   late final AnimationController _press = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 120),
-    reverseDuration: const Duration(milliseconds: 280),
+    duration: const Duration(milliseconds: 150),
+    reverseDuration: const Duration(milliseconds: 300),
   );
 
-  bool _dragging = false;
-  double _tabWidth = 0;
+  final _leftFollow = _FollowSimulation(), _rightFollow = _FollowSimulation();
+  final _barKey = GlobalKey();
+  ui.FragmentShader? _backdrop, _edge;
+  Rect? _rect;
+  Animation<double>? _cover;
+  bool _covered = false;
+
+  bool _touching = false;
+  int _pressedIndex = -1;
+  double _tabWidth = 0, _grab = 0;
 
   int get _last => widget.tabs.length - 1;
 
-  void _slideTo(int index) {
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _position.value = index.toDouble();
-      return;
+  @override
+  void initState() {
+    super.initState();
+    _loadShaders();
+  }
+
+  Future<void> _loadShaders() async {
+    if (!ui.ImageFilter.isShaderFilterSupported) return;
+    try {
+      final (backdrop, edge) = await _loadPrograms();
+      if (!mounted) return;
+      setState(() {
+        _backdrop = backdrop.fragmentShader();
+        _edge = edge.fragmentShader();
+      });
+    } catch (error) {
+      debugPrint('玻璃着色器不可用：$error');
     }
-    _position.animateWith(
-      SpringSimulation(
-        Motion.spatialFast,
-        _position.value,
-        index.toDouble(),
-        _position.velocity,
-        snapToEnd: true,
-      ),
-    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final cover = ModalRoute.of(context)?.secondaryAnimation;
+    if (cover == _cover) return;
+    _cover?.removeStatusListener(_onCover);
+    _cover = cover?..addStatusListener(_onCover);
+  }
+
+  /// 上层页面进出时整页会平移缩放，折射用的屏幕坐标会对不上，这段时间先关掉折射。
+  void _onCover(AnimationStatus status) {
+    final covered = status != AnimationStatus.dismissed;
+    if (mounted && covered != _covered) setState(() => _covered = covered);
   }
 
   @override
   void didUpdateWidget(GlassNavBar oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_dragging && oldWidget.selectedIndex != widget.selectedIndex) {
-      _slideTo(widget.selectedIndex);
+    if (!_touching && oldWidget.selectedIndex != widget.selectedIndex) {
+      _settle();
     }
   }
 
   @override
   void dispose() {
-    _position.dispose();
+    _cover?.removeStatusListener(_onCover);
+    _left.dispose();
+    _right.dispose();
     _press.dispose();
+    _backdrop?.dispose();
+    _edge?.dispose();
     super.dispose();
   }
 
-  void _onTapUp(TapUpDetails details) {
-    _press.reverse();
-    if (_tabWidth <= 0) return;
-    final index = ((details.localPosition.dx - _barInset) / _tabWidth)
-        .floor()
-        .clamp(0, _last);
-    if (index != widget.selectedIndex) widget.onSelected(index);
+  void _run(AnimationController edge, double target, SpringDescription spring) {
+    _leftFollow.active = _rightFollow.active = false;
+    if (Motion.reduced(context)) {
+      edge.value = target;
+    } else {
+      edge.animateWith(
+        SpringSimulation(
+          spring,
+          edge.value,
+          target,
+          edge.velocity,
+          snapToEnd: true,
+        ),
+      );
+    }
   }
 
-  void _onDragStart(DragStartDetails _) {
-    _dragging = true;
-    _position.stop();
+  /// 朝移动方向的一缘用快弹簧，另一缘用慢弹簧，胶囊途中被拉长。
+  void _moveTo(double left) {
+    final toLeft = left <= _left.value;
+    _run(_left, left, toLeft ? _leadSpring : _trailSpring);
+    _run(_right, left + 1, toLeft ? _trailSpring : _leadSpring);
+  }
+
+  void _settle() => _moveTo(widget.selectedIndex.toDouble());
+
+  double _slot(double dx) =>
+      _tabWidth <= 0 ? 0 : (dx - _contentPadding) / _tabWidth;
+  int _indexAt(double dx) => _slot(dx).floor().clamp(0, _last);
+
+  void _onDown(PointerDownEvent event) {
+    if (_touching) return;
+    _touching = true;
     _press.forward();
+    final index = _indexAt(event.localPosition.dx);
+    setState(() => _pressedIndex = index);
+    _moveTo(index.toDouble());
+    _grab = _slot(event.localPosition.dx) - index;
   }
 
   void _onDragUpdate(DragUpdateDetails details) {
     if (_tabWidth <= 0) return;
-    _position.value = (_position.value + details.delta.dx / _tabWidth).clamp(
-      0.0,
-      _last.toDouble(),
+    final max = _last.toDouble();
+    final left = (_slot(details.localPosition.dx) - _grab).clamp(0.0, max);
+    final index = _indexAt(details.localPosition.dx);
+    if (index != _pressedIndex) setState(() => _pressedIndex = index);
+    final dx = details.delta.dx;
+    // 前缘紧跟手指，后缘慢半拍，拖动时胶囊自然拉长，停下就收拢。
+    _follow(_left, _leftFollow, left, dx > 0 ? _dragTrailSpring : _dragSpring);
+    _follow(
+      _right,
+      _rightFollow,
+      left + 1,
+      dx < 0 ? _dragTrailSpring : _dragSpring,
     );
   }
 
-  void _onDragEnd([DragEndDetails? _]) {
-    _dragging = false;
+  void _follow(
+    AnimationController edge,
+    _FollowSimulation follow,
+    double target,
+    SpringDescription spring,
+  ) {
+    if (Motion.reduced(context)) {
+      edge.value = target;
+      return;
+    }
+    follow
+      ..target = target
+      ..spring = spring;
+    // 已经在跟手时只换目标，不能重启动画：重启后的第一帧进度是 0，
+    // 手指每帧都在动的话胶囊就会一直停在原地。
+    if (follow.active && edge.isAnimating) return;
+    follow.start(edge.value, edge.velocity);
+    edge.animateWith(follow);
+  }
+
+  void _release([int? index]) {
+    if (!_touching) return;
+    _touching = false;
     _press.reverse();
-    final target = _position.value.round().clamp(0, _last);
-    _slideTo(target);
-    if (target != widget.selectedIndex) widget.onSelected(target);
+    setState(() => _pressedIndex = -1);
+    if (index != null && index != widget.selectedIndex) {
+      widget.onSelected(index);
+    }
+    // 等上层提交选择后再归位；没有换成时胶囊弹回原处。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_touching) _settle();
+    });
+  }
+
+  void _measure() {
+    final box = _barKey.currentContext?.findRenderObject();
+    if (!mounted || box is! RenderBox || !box.hasSize || _covered) return;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    if (rect != _rect) setState(() => _rect = rect);
+  }
+
+  Widget _glass(bool dark) {
+    final shader = _backdrop;
+    if (shader == null) {
+      return BackdropFilter(
+        filter: ui.ImageFilter.compose(
+          outer: _softLight,
+          inner: ui.ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+        ),
+        child: ColoredBox(
+          color: dark
+              ? const Color(0xFF1C1C1E).withValues(alpha: 0.66)
+              : Colors.white.withValues(alpha: 0.72),
+          child: const SizedBox.expand(),
+        ),
+      );
+    }
+    final rect = _rect;
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    final lens = rect != null && !_covered;
+    final values = [
+      for (final v in [
+        rect?.left ?? 0,
+        rect?.top ?? 0,
+        rect?.width ?? 0,
+        rect?.height ?? 0,
+        lens ? _lensEdge : 0.0,
+        _lensThickness,
+      ])
+        v * ratio,
+      dark ? 1.0 : 0.0,
+    ];
+    // 前两个 uniform 是纹理尺寸，由引擎写入。
+    for (final (i, v) in values.indexed) {
+      shader.setFloat(i + 2, v);
+    }
+    // 两层并列而不是嵌套：第二层读到的是模糊后的整屏内容，坐标仍是屏幕坐标。
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        BackdropFilter(
+          filter: ui.ImageFilter.blur(sigmaX: _blurSigma, sigmaY: _blurSigma),
+          child: const SizedBox.expand(),
+        ),
+        BackdropFilter(
+          filter: ui.ImageFilter.shader(shader),
+          child: const SizedBox.expand(),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final dark = cs.brightness == Brightness.dark;
-    final container = dark
-        ? const Color(0xFF1C1C1E).withValues(alpha: 0.66)
-        : Colors.white.withValues(alpha: 0.72);
-    final pillRest = dark
-        ? Colors.white.withValues(alpha: 0.14)
-        : Colors.black.withValues(alpha: 0.07);
-    final pillPressed = dark
-        ? Colors.white.withValues(alpha: 0.26)
-        : Colors.black.withValues(alpha: 0.17);
+    final tint = dark ? Colors.white : Colors.black;
+    final rest = tint.withValues(alpha: dark ? 0.12 : 0.06);
+    final held = tint.withValues(alpha: dark ? 0.26 : 0.16);
     final safeBottom = MediaQuery.viewPaddingOf(context).bottom;
     final count = widget.tabs.length;
+    if (_backdrop != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    }
 
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -170,84 +390,118 @@ class _GlassNavBarState extends State<GlassNavBar>
         heightFactor: 1,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            _tabWidth = ((constraints.maxWidth - _barInset * 2) / count).clamp(
-              0.0,
-              _maxTabWidth,
-            );
+            _tabWidth = ((constraints.maxWidth - _contentPadding * 2) / count)
+                .clamp(0.0, _maxTabWidth);
+            final width = _tabWidth * count + _contentPadding * 2;
             return SizedBox(
-              width: _tabWidth * count + _barInset * 2,
+              key: _barKey,
+              width: width,
               height: glassBarHeight,
               child: CustomPaint(
                 painter: _GlassShadowPainter(dark: dark),
-                foregroundPainter: _GlassRimPainter(dark: dark),
+                foregroundPainter: _edge == null
+                    ? _GlassRimPainter(dark: dark)
+                    : _GlassEdgePainter(
+                        shader: _edge!,
+                        dark: dark,
+                        pixel: 1 / MediaQuery.devicePixelRatioOf(context),
+                      ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(glassBarHeight / 2),
-                  child: BackdropFilter(
-                    filter: ImageFilter.compose(
-                      outer: _softLight,
-                      inner: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-                    ),
-                    child: ColoredBox(
-                      color: container,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTapDown: (_) => _press.forward(),
-                        onTapUp: _onTapUp,
-                        onTapCancel: () {
-                          if (!_dragging) _press.reverse();
-                        },
-                        onHorizontalDragStart: _onDragStart,
-                        onHorizontalDragUpdate: _onDragUpdate,
-                        onHorizontalDragEnd: _onDragEnd,
-                        onHorizontalDragCancel: _onDragEnd,
-                        child: Stack(
-                          children: [
-                            AnimatedBuilder(
-                              animation: Listenable.merge([_position, _press]),
-                              builder: (context, _) => Positioned(
-                                left:
-                                    _barInset +
-                                    _position.value.clamp(
-                                          0.0,
-                                          _last.toDouble(),
-                                        ) *
-                                        _tabWidth,
-                                top: _barInset,
-                                width: _tabWidth,
-                                height: glassBarHeight - _barInset * 2,
-                                child: Transform.scale(
-                                  scaleX: lerpDouble(1, 1.16, _press.value),
-                                  child: DecoratedBox(
-                                    decoration: ShapeDecoration(
-                                      shape: const StadiumBorder(),
-                                      color: Color.lerp(
-                                        pillRest,
-                                        pillPressed,
-                                        _press.value,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(child: _glass(dark)),
+                      Listener(
+                        onPointerDown: _onDown,
+                        // 手势识别先处理点按和拖动；都没认领（如竖着滑开）时也要松开。
+                        onPointerUp: (_) => scheduleMicrotask(() {
+                          if (mounted) _release();
+                        }),
+                        onPointerCancel: (_) => _release(),
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTapUp: (d) =>
+                              _release(_indexAt(d.localPosition.dx)),
+                          onHorizontalDragUpdate: _onDragUpdate,
+                          onHorizontalDragEnd: (d) {
+                            // 手指滑出底栏较远再松开，视为放弃选择。
+                            final y = d.localPosition.dy;
+                            final away = y < -48 || y > glassBarHeight + 48;
+                            _release(
+                              away ? null : _indexAt(d.localPosition.dx),
+                            );
+                          },
+                          child: Stack(
+                            children: [
+                              AnimatedBuilder(
+                                animation: Listenable.merge([
+                                  _left,
+                                  _right,
+                                  _press,
+                                ]),
+                                builder: (context, _) {
+                                  double edge(double slot, double overhang) =>
+                                      (_contentPadding +
+                                              slot * _tabWidth +
+                                              overhang)
+                                          .clamp(
+                                            _indicatorInset,
+                                            width - _indicatorInset,
+                                          );
+                                  final a = edge(_left.value, -_overhang);
+                                  final b = math.max(
+                                    a,
+                                    edge(_right.value, _overhang),
+                                  );
+                                  return Positioned(
+                                    left: a,
+                                    width: b - a,
+                                    top: _indicatorInset,
+                                    bottom: _indicatorInset,
+                                    child: Transform.scale(
+                                      scale: 1 - .1 * _press.value,
+                                      child: DecoratedBox(
+                                        decoration: ShapeDecoration(
+                                          shape: const StadiumBorder(),
+                                          color: Color.lerp(
+                                            rest,
+                                            held,
+                                            _press.value,
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                  ),
+                                  );
+                                },
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: _contentPadding,
+                                ),
+                                child: Row(
+                                  children: [
+                                    for (var i = 0; i < count; i++)
+                                      AnimatedOpacity(
+                                        opacity: i == _pressedIndex ? .6 : 1,
+                                        duration: Motion.time(
+                                          context,
+                                          Motion.effectsTime,
+                                        ),
+                                        child: _GlassTabItem(
+                                          tab: widget.tabs[i],
+                                          width: _tabWidth,
+                                          selected: i == widget.selectedIndex,
+                                          onTap: () => widget.onSelected(i),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.all(_barInset),
-                              child: Row(
-                                children: [
-                                  for (var i = 0; i < count; i++)
-                                    _GlassTabItem(
-                                      tab: widget.tabs[i],
-                                      width: _tabWidth,
-                                      selected: i == widget.selectedIndex,
-                                      onTap: () => widget.onSelected(i),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ),
@@ -275,7 +529,7 @@ class _GlassTabItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    // 参考实现里选中与未选中同色，这里让选中项用主色，保留华农绿的识别。
+    // miuix 里选中与未选中同色，这里让选中项用主色，保留华农绿的识别。
     final color = selected ? cs.primary : cs.onSurface;
     return Semantics(
       container: true,
@@ -294,7 +548,7 @@ class _GlassTabItem extends StatelessWidget {
                 selected: selected,
                 color: cs.onSurface,
                 selectedColor: cs.primary,
-                size: 22,
+                size: 24,
               ),
               const SizedBox(height: 1),
               Padding(
@@ -343,10 +597,10 @@ class _GlassShadowPainter extends CustomPainter {
     canvas.save();
     canvas.clipPath(outside);
     canvas.drawRRect(
-      shape.shift(const Offset(0, 4)),
+      shape.shift(const Offset(0, 2)),
       Paint()
-        ..color = Colors.black.withValues(alpha: dark ? 0.28 : 0.12)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 16),
+        ..color = Colors.black.withValues(alpha: dark ? 0.24 : 0.10)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
     );
     canvas.restore();
   }
@@ -386,4 +640,53 @@ class _GlassRimPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GlassRimPainter oldDelegate) => oldDelegate.dark != dark;
+}
+
+/// miuix 的棱边光：上下各一个方向光，描边以相加方式叠加。
+class _GlassEdgePainter extends CustomPainter {
+  final ui.FragmentShader shader;
+  final bool dark;
+  final double pixel;
+
+  const _GlassEdgePainter({
+    required this.shader,
+    required this.dark,
+    required this.pixel,
+  });
+
+  /// 光源位置换算为相对参考点的单位方向，再接上强度。
+  static List<double> _light(double x, double y, double strength) {
+    final dx = x - .5, dy = y - .7;
+    final length = math.max(math.sqrt(dx * dx + dy * dy), 1e-6);
+    return [dx / length, dy / length, 0, strength];
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final values = [
+      size.width,
+      size.height,
+      .8,
+      1.2,
+      .1,
+      pixel,
+      ..._light(.2, .5, dark ? .4 : .5),
+      ..._light(.7, .8, dark ? .2 : .3),
+    ];
+    for (final (i, v) in values.indexed) {
+      shader.setFloat(i, v);
+    }
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = shader
+        ..blendMode = BlendMode.plus,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_GlassEdgePainter oldDelegate) =>
+      oldDelegate.dark != dark ||
+      oldDelegate.pixel != pixel ||
+      oldDelegate.shader != shader;
 }

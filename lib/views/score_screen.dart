@@ -54,7 +54,7 @@ class ScoreScreen extends StatelessWidget {
         if (state.demo)
           const Padding(
             padding: EdgeInsets.only(bottom: 8),
-            child: StatusPill('演示成绩 · 示例数据，不代表真实成绩', tone: Tone.tertiary),
+            child: StatusPill('演示成绩', tone: Tone.tertiary),
           ),
 
         // ─── Term Picker ───
@@ -167,7 +167,7 @@ class ScoreScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  '${totalCredits.toStringAsFixed(1)} 学分 · 按接口返回的绩点与学分加权；缺少数据的课程不计入，仅供参考。',
+                  '${totalCredits.toStringAsFixed(1)} 学分 · 缺少绩点或学分的课程不计入，仅供参考',
                   style: const TextStyle(fontSize: 12),
                 ),
               ],
@@ -433,11 +433,7 @@ class ScoreScreen extends StatelessWidget {
             ),
           ),
         ] else
-          const EmptyState(
-            icon: Icons.grade_rounded,
-            title: '看看这一学期的收获',
-            subtitle: '选择学期，查询课程成绩和学分加权绩点。',
-          ),
+          const EmptyState(icon: Icons.grade_rounded, title: '看看这一学期的收获'),
       ],
     );
   }

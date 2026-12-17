@@ -276,7 +276,7 @@ class _HomeServicesEditorState extends State<HomeServicesEditor> {
                 sliver: SliverToBoxAdapter(
                   child: header(
                     '已放在首页 · ${_picked.length}',
-                    _picked.isEmpty ? '首页只保留「全部服务」入口' : '按住右侧把手拖动排序',
+                    _picked.isEmpty ? null : '拖动排序',
                   ),
                 ),
               ),

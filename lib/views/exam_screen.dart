@@ -56,6 +56,8 @@ class _ExamScreenState extends State<ExamScreen> {
           final expanded = available.maxWidth >= expandedWindowWidth;
           final body = SafeArea(
             top: false,
+            // 底部留白放进列表里，内容才能从悬浮底栏下方透出。
+            bottom: false,
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final wide = constraints.maxWidth >= expandedWindowWidth;
@@ -83,7 +85,7 @@ class _ExamScreenState extends State<ExamScreen> {
                   constraints: BoxConstraints(maxWidth: fieldWidth),
                 );
                 final list = ListView(
-                  padding: const EdgeInsets.all(20),
+                  padding: withBottomInset(context, const EdgeInsets.all(20)),
                   children: [
                     if (c.state.demo)
                       const Padding(
@@ -206,14 +208,13 @@ class _ExamScreenState extends State<ExamScreen> {
                     if (result == null && !c.state.busy)
                       const EmptyState(
                         icon: Icons.event_note_rounded,
-                        title: '查询你的考试安排',
-                        subtitle: '选择学年与学期后查询。尚未公布的安排以学校后续通知为准。',
+                        title: '尚未查询考试',
                       ),
                     if (result != null && exams.isEmpty)
                       const EmptyState(
                         icon: Icons.event_available_rounded,
                         title: '未查询到考试安排',
-                        subtitle: '所选范围暂未返回考试记录，可能尚未公布；这不代表本学期没有考试。',
+                        subtitle: '可能尚未公布，不代表本学期没有考试',
                       ),
                     for (var i = 0; i < exams.length; i++)
                       Builder(
@@ -287,10 +288,7 @@ class _ExamScreenState extends State<ExamScreen> {
                         ),
                       ),
                     const SizedBox(height: 16),
-                    const Text(
-                      '考试时间、地点和座位以学校最新安排为准。查询不会修改考试信息。',
-                      style: TextStyle(fontSize: 12),
-                    ),
+                    const Text('以学校最新安排为准', style: TextStyle(fontSize: 12)),
                   ],
                 );
                 if (!wide) {
@@ -334,7 +332,7 @@ class _ExamScreenState extends State<ExamScreen> {
                       Expanded(
                         flex: 6,
                         child: selected == null
-                            ? const Center(child: Text('查询后在这里查看考试详情'))
+                            ? const Center(child: Text('未选择考试'))
                             : ExamDetails(exam: selected, scope: result!.scope),
                       ),
                     ],
@@ -379,7 +377,7 @@ class ExamDetails extends StatelessWidget {
   const ExamDetails({super.key, required this.exam, required this.scope});
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(24),
+    padding: withBottomInset(context, const EdgeInsets.all(24)),
     children: [
       Text(exam.course, style: Theme.of(context).textTheme.headlineSmall),
       const SizedBox(height: 8),

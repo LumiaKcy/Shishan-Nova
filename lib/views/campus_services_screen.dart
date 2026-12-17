@@ -102,10 +102,6 @@ class _CampusServicesScreenState extends State<CampusServicesScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: 12),
-                        child: Text('办事联系、报修和借阅说明见「校园攻略」。成绩、考试和体育见「学业」。'),
-                      ),
                       SearchBar(
                         controller: _search,
                         hintText: '搜索服务，如宿舍电量、借阅、交通',
@@ -153,7 +149,7 @@ class _CampusServicesScreenState extends State<CampusServicesScreen> {
                                   title: s.title,
                                   subtitle:
                                       serviceUnavailable(controller, s) ??
-                                      s.description,
+                                      s.short,
                                   onTap: serviceAction(
                                     context,
                                     controller,

@@ -198,7 +198,7 @@ class _CampusSearchScreenState extends State<CampusSearchScreen> {
                     Card.filled(
                       child: ListTile(
                         title: Text(g.name),
-                        subtitle: const Text('校园资源 · 华农官方资料整理'),
+                        subtitle: const Text('校园攻略'),
                         onTap: () {
                           widget.guides.open(g);
                           widget.onReadGuide();
@@ -208,7 +208,7 @@ class _CampusSearchScreenState extends State<CampusSearchScreen> {
                 ],
                 if (show('官方内容')) ...[
                   heading('官方内容', official.length),
-                  const Text('仅搜索已缓存、收藏及本次加载的通知、活动和办事指南标题；不包含官网全部历史内容。'),
+                  const Text('只搜索已加载和收藏的内容'),
                   if (_data.busy) const LinearProgressIndicator(),
                   for (final error in _data.errors.values)
                     Text(

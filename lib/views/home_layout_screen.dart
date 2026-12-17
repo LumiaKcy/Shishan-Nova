@@ -78,7 +78,7 @@ class _HomeLayoutScreenState extends State<HomeLayoutScreen> {
             ),
             const Padding(
               padding: EdgeInsets.fromLTRB(20, 12, 20, 8),
-              child: Text('点击模块显示或隐藏，拖动手柄调整顺序，保存后生效。'),
+              child: Text('点按显示或隐藏，拖动排序'),
             ),
             if (_error != null)
               Padding(

@@ -145,7 +145,7 @@ class _SportsScoresSectionState extends State<SportsScoresSection> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Text(
-            '最新课程可能只录入了体测折算分，不代表体育课最终总评；专项、理论和环湖跑以平台实际录入为准。',
+            '新学期可能只录入了体测折算分，不是最终总评',
             style: TextStyle(
               fontSize: 12,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -270,7 +270,7 @@ class SportsScoreCard extends StatelessWidget {
             'sports-raw:${course.year}:${course.semester}:${course.course}',
           ),
           title: const Text('平台原始汇总字段'),
-          subtitle: course.onlyFitness ? const Text('阶段值的等级不能用作最终通过结论') : null,
+          subtitle: course.onlyFitness ? const Text('阶段成绩，非最终结果') : null,
           children: [
             Text(
               '实际得分：${course.actualScore.isEmpty ? '未提供' : course.actualScore}；实际等级：${course.actualGrade.isEmpty ? '未提供' : course.actualGrade}',

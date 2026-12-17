@@ -109,8 +109,7 @@ class _OfficialFeedScreenState extends State<OfficialFeedScreen> {
                   ),
                 ],
               ),
-              if (_data.feed == OfficialFeed.events)
-                const Text('官网首页展示的近期活动；所示时间为活动说明，可能包含多日安排。'),
+              if (_data.feed == OfficialFeed.events) const Text('官网首页的近期活动'),
               ServiceFeedback(
                 request: _data.list,
                 retry: _data.retry,
@@ -251,7 +250,7 @@ class _OfficialFeedScreenState extends State<OfficialFeedScreen> {
               label: Text(entry.value),
             ),
           const SizedBox(height: 16),
-          const Text('正文缓存可离线阅读，图片需联网。附件、报名条件和后续变更请核对原网页。'),
+          const Text('附件和后续变更见原网页'),
         ],
       ],
     );
@@ -380,7 +379,7 @@ class _OfficialFeedScreenState extends State<OfficialFeedScreen> {
                       Expanded(
                         flex: 6,
                         child: _data.selected == null
-                            ? const Center(child: Text('选择条目查看正文和收藏'))
+                            ? const Center(child: Text('未选择内容'))
                             : _detail(),
                       ),
                     ],

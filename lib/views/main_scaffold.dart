@@ -284,7 +284,7 @@ class _MainScaffoldState extends State<MainScaffold> {
             title = '课表';
             subtitle = state.snapshot != null && state.snapshot!.tableAt > 0
                 ? state.snapshot!.term.label
-                : '导入一次，离线也能看';
+                : '尚未导入';
             break;
           case 2:
             title = '学业';
@@ -563,18 +563,18 @@ class _WelcomeScreen extends StatelessWidget {
             ...[
               const _FeatureItem(
                 icon: Icons.calendar_month_rounded,
-                title: '课表随身带',
-                desc: '导入一次，离线也能看',
+                title: '课表',
+                desc: '导入后可离线查看',
               ),
               const _FeatureItem(
                 icon: Icons.grade_rounded,
-                title: '成绩与学分',
-                desc: '筛选、勾选，绩点随之更新',
+                title: '成绩',
+                desc: '按所选课程计算绩点',
               ),
               const _FeatureItem(
                 icon: Icons.lock_rounded,
-                title: '密码不保存',
-                desc: '令牌加密保存，离线数据留在本机',
+                title: '隐私',
+                desc: '不保存密码，数据只存在本机',
               ),
             ].asMap().entries.map(
               (e) => SegmentItem(index: e.key, count: 3, child: e.value),
@@ -600,12 +600,12 @@ class _WelcomeScreen extends StatelessWidget {
                 minimumSize: const Size.fromHeight(52),
               ).copyWith(shape: AppTheme.buttonShape(16)),
               onPressed: () => controller.demo(),
-              child: const Text('先体验一下 · 演示模式', style: TextStyle(fontSize: 16)),
+              child: const Text('演示模式', style: TextStyle(fontSize: 16)),
             ),
             const SizedBox(height: 16),
 
             Text(
-              '独立第三方验证版，与学校官方应用无隶属关系。连接账号后，请在校园网环境验证数据同步。',
+              '非学校官方应用',
               style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
               textAlign: TextAlign.center,
             ),
@@ -697,18 +697,7 @@ void openGuides(
               child: !wide && reading
                   ? GuideScreen(controller: controller, isDemo: demo)
                   : Scaffold(
-                      appBar: AppBar(
-                        title: const Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('校园攻略'),
-                            Text(
-                              '生活入门 · 学习办事 · 校园资源',
-                              style: TextStyle(fontSize: 12),
-                            ),
-                          ],
-                        ),
-                      ),
+                      appBar: AppBar(title: const Text('校园攻略')),
                       body: !wide || !reading
                           ? list
                           : Row(
@@ -727,9 +716,7 @@ void openGuides(
                                           controller: controller,
                                           isDemo: demo,
                                         )
-                                      : const Center(
-                                          child: Text('选择攻略，在这里阅读正文'),
-                                        ),
+                                      : const Center(child: Text('未选择攻略')),
                                 ),
                               ],
                             ),

@@ -560,12 +560,7 @@ class _OfficialTimetableScreenState extends State<OfficialTimetableScreen> {
           ),
         if (_web == null) ...[
           const SizedBox(height: 20),
-          if (widget.academic == null)
-            const Text('读取课程、教师、教室、节次、周次、考核方式、学分及其他课程。无固定时间课程放在学期课程清单，不挤入周课表。'),
-          const SizedBox(height: 12),
-          const Text(
-            '学校查询页目前使用 HTTP，请在可信校园网络操作。登录由学校处理。应用内的官方页面可复用登录状态，退出账号时清理。',
-          ),
+          const Text('学校查询页未加密（HTTP），请在校园网下操作。'),
         ],
       ],
     ),

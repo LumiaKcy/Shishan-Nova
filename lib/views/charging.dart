@@ -146,7 +146,7 @@ class _Charging extends State<Charging> {
               builder: (context) => SafeArea(
                 child: ListTile(
                   title: const Text('充电桩在哪儿（华农版）'),
-                  subtitle: const Text('仅统计查询时近 10 分钟确认空闲的插孔。到场前请刷新，以现场为准。'),
+                  subtitle: const Text('空闲数为近 10 分钟数据，以现场为准'),
                   trailing: const Icon(Icons.open_in_new),
                   onTap: () => openOfficialLink(context, chargingUrl),
                 ),

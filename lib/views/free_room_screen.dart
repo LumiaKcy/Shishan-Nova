@@ -212,17 +212,16 @@ class _FreeRoomScreenState extends State<FreeRoomScreen> {
                       title: _request.value!.isEmpty
                           ? '没有返回教室数据'
                           : '没有符合筛选的空教室',
-                      subtitle: '可调整日期、楼栋或时段。未知状态不会当作空闲。',
+                      subtitle: '试试其他日期、楼栋或时段',
                     ),
                   if (!_request.requested)
                     const EmptyState(
                       icon: Icons.meeting_room_outlined,
-                      title: '找一间自习教室',
-                      subtitle: '选择日期和教学楼后查询，再按节次筛选。',
+                      title: '尚未查询空教室',
                     ),
                   const SizedBox(height: 16),
                   const Text(
-                    '可横向滑动查看状态。接口以 1–2、3–4、5–6、7–8、9–11 节分段，不能区分同段中的单节或第 12 节。教室号按原版楼层和返回行序展示。\n\n排课数据可能未覆盖临时借用、考试和现场占用，以实际使用情况为准。',
+                    '按 1–2、3–4、5–6、7–8、9–11 节分段，不含第 12 节。临时借用和考试占用可能未显示，以现场为准。',
                     style: TextStyle(fontSize: 12),
                   ),
                 ],

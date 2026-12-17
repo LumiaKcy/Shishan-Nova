@@ -266,7 +266,7 @@ class EmptyState extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
-    required this.subtitle,
+    this.subtitle = '',
     this.action,
   });
 
@@ -298,13 +298,14 @@ class EmptyState extends StatelessWidget {
                 ?.copyWith(fontWeight: FontWeight.bold),
             textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 8),
-          Text(
-            subtitle,
-            style: Theme.of(context).textTheme.bodyMedium
-                ?.copyWith(color: cs.onSurfaceVariant),
-            textAlign: TextAlign.center,
-          ),
+          if (subtitle.isNotEmpty) const SizedBox(height: 8),
+          if (subtitle.isNotEmpty)
+            Text(
+              subtitle,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: cs.onSurfaceVariant),
+              textAlign: TextAlign.center,
+            ),
           if (action != null) ...[const SizedBox(height: 20), action!],
         ],
       ),

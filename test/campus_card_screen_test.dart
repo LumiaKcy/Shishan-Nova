@@ -180,7 +180,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('校园卡服务中心'), findsOneWidget);
+        expect(find.text('校园卡'), findsWidgets);
         expect(find.text('线上服务时段 01:30–23:00'), findsOneWidget);
         expect(find.text('午餐时段 10:00–15:59'), findsOneWidget);
 

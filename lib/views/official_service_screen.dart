@@ -42,28 +42,17 @@ class OfficialServiceScreen extends StatelessWidget {
         const ServiceField('还书与续借', '请以图书馆登记的应还日期为准。续借请通过学校图书馆办理。'),
       ],
       OfficialServiceKind.repair => <Widget>[
-        const Text('宿舍报修通过学校官方渠道提交和跟进。'),
-        const SizedBox(height: 12),
         const ServiceField('企业微信操作路径', '企业微信 → 工作台 → 公寓服务 → 学生报修'),
         copy('企业微信 → 工作台 → 公寓服务 → 学生报修'),
-        const ServiceField(
-          '当前接入方式',
-          '本客户端提供官方办理指引，尚未接入工单提交和进度查询。请在学校官方页面填写寝室、联系方式和故障信息。',
-        ),
+        const ServiceField('提交工单', '应用内暂不能提交或查询工单，请在学校页面办理。'),
         link('查看官方公寓服务与报修说明', 'https://hq.hzau.edu.cn/info/1018/7952.htm'),
-        const ServiceField(
-          '其他后勤服务',
-          '学校信息服务指南列有智慧后勤入口；本次 HTTPS 连接检查未通过，先通过企业微信进入官方后勤服务。',
-        ),
+        const ServiceField('其他后勤服务', '请从企业微信进入。'),
         link('查看学校信息服务指南', 'https://center.hzau.edu.cn/info/1018/3371.htm'),
       ],
       OfficialServiceKind.contacts => <Widget>[
-        const Text('按事项找到负责部门。联系方式、办公地点和办理材料请以官方最新页面为准。'),
+        const Text('联系方式和办理材料以学校页面为准。'),
         const SizedBox(height: 16),
-        const ServiceField(
-          '学籍、学历学位与学生资助',
-          '学生事务中心，学生综合服务楼。官方页面按职责列出办公地址、电话与邮箱。',
-        ),
+        const ServiceField('学籍、学历学位与学生资助', '学生事务中心，学生综合服务楼。'),
         link(
           '学生事务中心联系方式',
           'https://bksy.hzau.edu.cn/jgsz/ywcs/xsswzx_zcyxjglzx_xszzglzx_.htm',
@@ -84,13 +73,7 @@ class OfficialServiceScreen extends StatelessWidget {
           maxWidth: 840,
           child: ListView(
             padding: const EdgeInsets.all(24),
-            children: [
-              Text(title, style: Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height: 16),
-              ...children,
-              const SizedBox(height: 16),
-              const Text('官方链接在系统浏览器打开，登录状态由官方页面管理。本客户端不会读取浏览器密码或自动提交个人办理事项。'),
-            ],
+            children: children,
           ),
         ),
       ),

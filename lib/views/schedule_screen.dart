@@ -9,6 +9,7 @@ import '../controllers/campus_controller.dart';
 import '../theme/motion.dart';
 import '../models/models.dart';
 import '../services/calendar_export.dart';
+import '../services/exam_slots.dart';
 import '../services/school_calendar.dart';
 import '../theme/theme.dart';
 import 'adaptive_layout.dart';
@@ -38,15 +39,14 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   int? _activePeriod;
   bool _importing = false;
 
-  int? _weekToLocate(Snapshot? snapshot) {
-    if (snapshot == null) return null;
-    final start =
-        snapshot.startDate ??
-        (snapshot.tableSource == 'official'
-            ? recommendedTeachingStart(snapshot.term)
-            : null);
-    return currentWeek(start);
-  }
+  DateTime? _teachingStart(Snapshot? snapshot) =>
+      snapshot?.startDate ??
+      (snapshot?.tableSource == 'official'
+          ? recommendedTeachingStart(snapshot!.term)
+          : null);
+
+  int? _weekToLocate(Snapshot? snapshot) =>
+      currentWeek(_teachingStart(snapshot));
 
   @override
   void initState() {
@@ -369,6 +369,122 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     );
   }
 
+  void _showExamSheet(
+    ExamSlot slot,
+    List<Course> courses,
+    List<ExamSlot> exams,
+  ) {
+    final exam = slot.exam;
+    const days = ['一', '二', '三', '四', '五', '六', '日'];
+    final sameTime = [
+      for (final c in courses)
+        if (slot.overlaps(c.day, c.start, c.length)) c,
+    ];
+    final otherExams = [
+      for (final e in exams)
+        if (!identical(e, slot) && slot.overlaps(e.day, e.start, e.length)) e,
+    ];
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) => SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          24,
+          20,
+          24,
+          20 + MediaQuery.paddingOf(sheetContext).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CourseGlyph(exam.course, size: 50),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        exam.course,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          StatusPill(
+                            exam.name.isEmpty ? '考试' : exam.name,
+                            tone: Tone.tertiary,
+                          ),
+                          if (exam.countdown(DateTime.now()) case final label?)
+                            StatusPill(label, tone: Tone.surface),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _DetailRow(
+              icon: Icons.schedule_rounded,
+              title:
+                  '${DateFormat('M 月 d 日').format(exam.start!)} 星期${days[slot.day - 1]} · ${slot.time}',
+              subtitle: slot.aligned
+                  ? '第 ${slot.week} 周 · ${slot.periods}'
+                  : '第 ${slot.week} 周 · 与上课节次不一致，课表中显示在最近的${slot.periods}',
+            ),
+            _DetailRow(
+              icon: Icons.place_rounded,
+              title: exam.room.isEmpty ? '地点暂未提供' : exam.room,
+            ),
+            _DetailRow(
+              icon: Icons.event_seat_rounded,
+              title: exam.seat.isEmpty ? '座位号暂未提供' : '座位号 ${exam.seat}',
+            ),
+            for (final other in otherExams)
+              _DetailRow(
+                icon: Icons.warning_amber_rounded,
+                title: '${other.exam.course} · ${other.time}',
+                subtitle: '相近时段的另一场考试',
+              ),
+            for (final course in sameTime)
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _showCourseSheet(course, true, courses, const []);
+                },
+                child: _DetailRow(
+                  icon: Icons.menu_book_rounded,
+                  title: course.name,
+                  subtitle: '同一时段的课程 · ${course.periods}，点按查看',
+                ),
+              ),
+            const SizedBox(height: 8),
+            Text(
+              '以学校最新通知为准',
+              style: TextStyle(
+                fontSize: 12,
+                color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _exportCalendar() {
     final snapshot = widget.controller.state.snapshot;
     if (snapshot == null || snapshot.startDate == null) {
@@ -482,11 +598,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             label: const Text('手动添加课程'),
           ),
           const SizedBox(height: 28),
-          EmptyState(
-            icon: Icons.calendar_month_rounded,
-            title: '把课表带在身边',
-            subtitle: '从学校官方页面导入，或手动添加课程，按周查看课程、教室与节次。',
-          ),
+          EmptyState(icon: Icons.calendar_month_rounded, title: '尚未导入课表'),
         ],
       );
     }
@@ -496,16 +608,29 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     List<Course> othersIn(int week) => _showOthers
         ? snapshot.courses.where((c) => !c.active(week)).toList()
         : <Course>[];
+    final exams = examSlots(
+      widget.controller.examResult?.exams ?? const [],
+      _teachingStart(snapshot),
+    );
+    List<ExamSlot> examsIn(int week) =>
+        exams.where((e) => e.week == week).toList();
     final hasManual = snapshot.courses.any((c) => c.manual);
     final bgPath = widget.controller.scheduleBgPath;
     final hasBgFile =
         bgPath != null && bgPath.isNotEmpty && File(bgPath).existsSync();
 
-    final scheduleBoard = Column(
-      children: [
-        // ─── Week Days Header ───
-        Padding(
-          padding: const EdgeInsets.only(left: 48, right: 8, top: 8, bottom: 4),
+    return LayoutBuilder(
+      builder: (context, box) {
+        // 横屏手机宽而矮，固定表头会挤掉课程，仍用整页滚动的手机布局。
+        final wide = box.maxWidth >= mediumWindowWidth && box.maxHeight >= 480;
+
+        final weekdays = Padding(
+          padding: EdgeInsets.only(
+            left: 8 + (wide ? _widePeriodColWidth : _periodColWidth),
+            right: 8,
+            top: wide ? 4 : 8,
+            bottom: 4,
+          ),
           child: Row(
             children: List.generate(7, (i) {
               final isToday =
@@ -525,47 +650,65 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                   duration: Motion.time(context, Motion.effectsTime),
                   curve: Motion.effectsCurve,
                   margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: wide ? 4 : 0,
+                    vertical: wide ? 7 : 4,
+                  ),
                   decoration: BoxDecoration(
                     color: isToday
                         ? cs.primary
                         : cs.primary.withValues(alpha: 0),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Column(
-                    children: [
-                      Text(
-                        days[i],
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: isToday
-                              ? FontWeight.bold
-                              : FontWeight.normal,
-                          color: isToday ? cs.onPrimary : cs.onSurface,
+                  child: wide
+                      ? _WideDayLabel(
+                          day: '周${days[i]}',
+                          date: dateStr,
+                          today: isToday,
+                        )
+                      : Column(
+                          children: [
+                            Text(
+                              days[i],
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: isToday
+                                    ? FontWeight.bold
+                                    : FontWeight.normal,
+                                color: isToday ? cs.onPrimary : cs.onSurface,
+                              ),
+                            ),
+                            if (dateStr != null)
+                              Text(
+                                dateStr,
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: isToday
+                                      ? cs.onPrimary
+                                      : cs.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
                         ),
-                      ),
-                      if (dateStr != null)
-                        Text(
-                          dateStr,
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: isToday ? cs.onPrimary : cs.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
                 ),
               );
             }),
           ),
-        ),
+        );
 
-        // ─── Schedule 7-Day Grid ───
-        _ScheduleGridWidget(
+        _ScheduleGridWidget grid({double? rowHeight}) => _ScheduleGridWidget(
+          wide: wide,
+          rowHeight: rowHeight ?? _rowHeight,
+          today: snapshot.startDate != null && thisWeek != null
+              ? (thisWeek, now.weekday)
+              : null,
           week: _selectedWeek,
           onWeekChanged: _selectWeek,
           coursesIn: coursesIn,
           otherCoursesIn: othersIn,
+          examsIn: examsIn,
+          onExamClick: (slot) =>
+              _showExamSheet(slot, coursesIn(slot.week), examsIn(slot.week)),
           activePeriod: _activePeriod,
           courseOpacity: widget.controller.courseBlockOpacity,
           toneForCourse: widget.controller.toneForCourse,
@@ -575,60 +718,84 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
             coursesIn(week),
             othersIn(week),
           ),
-        ),
-      ],
-    );
+        );
 
-    return ListView(
-      padding: withBottomInset(context, const EdgeInsets.only(bottom: 32)),
-      children: [
+        final previous = IconButton.filledTonal(
+          tooltip: '上一周',
+          onPressed: _selectedWeek > 1
+              ? () => _selectWeek(_selectedWeek - 1)
+              : null,
+          icon: const Icon(Icons.chevron_left_rounded),
+        );
+        final next = IconButton.filledTonal(
+          tooltip: '下一周',
+          onPressed: _selectedWeek < _weekCount
+              ? () => _selectWeek(_selectedWeek + 1)
+              : null,
+          icon: const Icon(Icons.chevron_right_rounded),
+        );
+        final away = weekToLocate != null && weekToLocate != _selectedWeek;
+
         // ─── Week Controls ───
-        Padding(
+        final controls = Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Row(
             children: [
-              IconButton.filledTonal(
-                onPressed: _selectedWeek > 1
-                    ? () => _selectWeek(_selectedWeek - 1)
-                    : null,
-                icon: const Icon(Icons.chevron_left_rounded),
-              ),
-              Expanded(
-                child: Column(
-                  children: [
-                    Text(
-                      '第 $_selectedWeek 周',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: cs.primary,
+              previous,
+              Flexible(
+                flex: wide ? 0 : 1,
+                fit: wide ? FlexFit.loose : FlexFit.tight,
+                child: SizedBox(
+                  width: wide ? 136 : null,
+                  child: Column(
+                    children: [
+                      Text(
+                        '第 $_selectedWeek 周',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: cs.primary,
+                        ),
                       ),
-                    ),
-                    Text(
-                      snapshot.startDate != null
-                          ? '${DateFormat('M.d').format(snapshot.startDate!.add(Duration(days: (_selectedWeek - 1) * 7)))} – ${DateFormat('M.d').format(snapshot.startDate!.add(Duration(days: (_selectedWeek - 1) * 7 + 6)))}'
-                          : weekToLocate == _selectedWeek
-                          ? '按校历定位'
-                          : '手动选周',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: cs.onSurfaceVariant,
+                      Text(
+                        snapshot.startDate != null
+                            ? '${DateFormat('M.d').format(snapshot.startDate!.add(Duration(days: (_selectedWeek - 1) * 7)))} – ${DateFormat('M.d').format(snapshot.startDate!.add(Duration(days: (_selectedWeek - 1) * 7 + 6)))}'
+                            : weekToLocate == _selectedWeek
+                            ? '按校历定位'
+                            : '手动选周',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: cs.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-              IconButton.filledTonal(
-                onPressed: _selectedWeek < _weekCount
-                    ? () => _selectWeek(_selectedWeek + 1)
-                    : null,
-                icon: const Icon(Icons.chevron_right_rounded),
-              ),
-              if (weekToLocate != null && weekToLocate != _selectedWeek)
+              next,
+              if (wide) ...[
+                const SizedBox(width: 12),
+                if (away)
+                  TextButton.icon(
+                    onPressed: () => _selectWeek(weekToLocate),
+                    icon: const Icon(Icons.today_rounded, size: 18),
+                    label: const Text('回到本周'),
+                  ),
+                const Spacer(),
+                IconButton(
+                  tooltip: '添加课程',
+                  onPressed: () => openCourseEditor(
+                    context,
+                    widget.controller,
+                    term: snapshot.term,
+                  ),
+                  icon: const Icon(Icons.add_rounded),
+                ),
+              ] else if (away)
                 IconButton(
                   tooltip: '回到本周',
                   onPressed: () => _selectWeek(weekToLocate),
@@ -834,90 +1001,196 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
               ),
             ],
           ),
-        ),
+        );
 
         // ─── Missing Start Date Banner ───
-        if (snapshot.startDate == null)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Material(
-              color: cs.tertiaryContainer,
-              borderRadius: BorderRadius.circular(12),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () {
-                  showDialog(
-                    context: context,
-                    builder: (context) => TeachingStartDialog(
-                      term: snapshot.term,
-                      currentDate: snapshot.startDate,
-                      onSave: (d) => widget.controller.setTeachingStart(d),
-                    ),
-                  );
-                },
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline_rounded,
-                        size: 18,
-                        color: cs.onTertiaryContainer,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          '设置开学日期，启用本周定位、日期表头和日历导出',
-                          style: TextStyle(
-                            fontSize: 12,
+        final banner = snapshot.startDate != null
+            ? null
+            : Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                child: Material(
+                  color: cs.tertiaryContainer,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      showDialog(
+                        context: context,
+                        builder: (context) => TeachingStartDialog(
+                          term: snapshot.term,
+                          currentDate: snapshot.startDate,
+                          onSave: (d) => widget.controller.setTeachingStart(d),
+                        ),
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.info_outline_rounded,
+                            size: 18,
                             color: cs.onTertiaryContainer,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '设置开学日期后显示本周与日期',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: cs.onTertiaryContainer,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+
+        Widget onBackground(Widget board) => !hasBgFile
+            ? board
+            : Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Stack(
+                    fit: wide ? StackFit.expand : StackFit.loose,
+                    children: [
+                      Positioned.fill(
+                        child: Image.file(
+                          File(bgPath),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                        ),
+                      ),
+                      Positioned.fill(
+                        child: ColoredBox(
+                          color: cs.surface.withValues(
+                            alpha: isDark ? 0.68 : 0.62,
                           ),
                         ),
                       ),
+                      board,
                     ],
                   ),
                 ),
-              ),
-            ),
-          ),
-
-        if (hasBgFile)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: Image.file(
-                      File(bgPath),
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: ColoredBox(
-                      color: cs.surface.withValues(alpha: isDark ? 0.68 : 0.62),
-                    ),
-                  ),
-                  scheduleBoard,
-                ],
-              ),
-            ),
-          )
-        else
-          scheduleBoard,
+              );
 
         // ─── Timestamp Caption ───
-        Padding(
+        final caption = Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           child: Text(
-            '更新于 ${DateFormat('MM.dd HH:mm').format(DateTime.fromMillisecondsSinceEpoch(snapshot.tableAt))} · 节次时间为华农作息参考，以学校通知为准',
+            '更新于 ${DateFormat('MM.dd HH:mm').format(DateTime.fromMillisecondsSinceEpoch(snapshot.tableAt))}',
             style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant),
             textAlign: TextAlign.center,
           ),
+        );
+
+        if (!wide) {
+          return ListView(
+            padding: withBottomInset(
+              context,
+              const EdgeInsets.only(bottom: 32),
+            ),
+            children: [
+              controls,
+              ?banner,
+              onBackground(Column(children: [weekdays, grid()])),
+              caption,
+            ],
+          );
+        }
+        // 宽屏：换周和星期固定在上方，只滚动课程；行高随窗口伸缩，尽量一屏看完一天。
+        return Column(
+          children: [
+            controls,
+            ?banner,
+            Expanded(
+              child: onBackground(
+                Column(
+                  children: [
+                    weekdays,
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, view) {
+                          final inset = MediaQuery.paddingOf(context).bottom;
+                          final scale =
+                              MediaQuery.textScalerOf(context).scale(10) / 10;
+                          final low = 44 * scale.clamp(1.0, 2.0);
+                          return SingleChildScrollView(
+                            padding: EdgeInsets.only(bottom: inset),
+                            child: Column(
+                              children: [
+                                grid(
+                                  rowHeight:
+                                      ((view.maxHeight -
+                                                  inset -
+                                                  _breakHeight * 2 -
+                                                  40 * scale) /
+                                              _periodCount)
+                                          .clamp(low, low > 84 ? low : 84.0),
+                                ),
+                                caption,
+                              ],
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// 宽屏表头：星期与日期同一行，省下的高度留给课程。
+class _WideDayLabel extends StatelessWidget {
+  final String day;
+  final String? date;
+  final bool today;
+  const _WideDayLabel({
+    required this.day,
+    required this.date,
+    required this.today,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text.rich(
+        TextSpan(
+          text: day,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: today ? FontWeight.bold : FontWeight.w500,
+            color: today ? cs.onPrimary : cs.onSurface,
+          ),
+          children: [
+            if (date != null)
+              TextSpan(
+                text: '  $date',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.normal,
+                  color: today ? cs.onPrimary : cs.onSurfaceVariant,
+                ),
+              ),
+          ],
         ),
-      ],
+        maxLines: 1,
+      ),
     );
   }
 }
@@ -967,6 +1240,11 @@ class _DetailRow extends StatelessWidget {
 }
 
 const _weekCount = 30;
+const _periodCount = 12;
+const _rowHeight = 62.0;
+const _breakHeight = 26.0;
+const _periodColWidth = 40.0;
+const _widePeriodColWidth = 68.0;
 
 /// 左右滑动换周。外部改周次（箭头、回到本周、导入后定位）时按方向滑过去。
 class _WeekPager extends StatefulWidget {
@@ -1053,29 +1331,40 @@ class _WeekPagerState extends State<_WeekPager> {
 }
 
 class _ScheduleGridWidget extends StatelessWidget {
+  final bool wide;
+  final double rowHeight;
+
+  /// 今天所在的（教学周，星期）；未设开学日期时为空。
+  final (int, int)? today;
   final int week;
   final ValueChanged<int> onWeekChanged;
   final List<Course> Function(int week) coursesIn;
   final List<Course> Function(int week) otherCoursesIn;
+  final List<ExamSlot> Function(int week) examsIn;
+  final void Function(ExamSlot slot) onExamClick;
   final int? activePeriod;
   final double courseOpacity;
   final CourseTone Function(String name) toneForCourse;
   final void Function(Course course, bool isThisWeek, int week) onCourseClick;
 
   const _ScheduleGridWidget({
+    required this.wide,
+    required this.rowHeight,
+    required this.today,
     required this.week,
     required this.onWeekChanged,
     required this.coursesIn,
     required this.otherCoursesIn,
+    required this.examsIn,
+    required this.onExamClick,
     required this.activePeriod,
     required this.courseOpacity,
     required this.toneForCourse,
     required this.onCourseClick,
   });
 
-  static const double rowHeight = 62.0;
-  static const double breakHeight = 26.0;
-  static const double periodColWidth = 40.0;
+  static const double breakHeight = _breakHeight;
+  double get periodColWidth => wide ? _widePeriodColWidth : _periodColWidth;
 
   double _topOf(int period) {
     final breaks = (period > 4 ? 1 : 0) + (period > 8 ? 1 : 0);
@@ -1084,7 +1373,7 @@ class _ScheduleGridWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const totalPeriods = 12;
+    const totalPeriods = _periodCount;
     final totalHeight = _topOf(totalPeriods + 1);
     final cs = Theme.of(context).colorScheme;
     return LayoutBuilder(
@@ -1097,6 +1386,20 @@ class _ScheduleGridWidget extends StatelessWidget {
             height: totalHeight,
             child: Stack(
               children: [
+                // ─── Period Lines ───
+                // 宽屏列宽，课与左侧节次离得远，用细线把两边连起来。
+                if (wide)
+                  for (final p in const [2, 3, 4, 6, 7, 8, 10, 11, 12])
+                    Positioned(
+                      top: _topOf(p) - .5,
+                      left: periodColWidth,
+                      right: 0,
+                      height: 1,
+                      child: ColoredBox(
+                        color: cs.outlineVariant.withValues(alpha: .45),
+                      ),
+                    ),
+
                 // ─── Period Labels & Active Indicator ───
                 for (var p = 1; p <= totalPeriods; p++) ...[
                   Positioned(
@@ -1119,45 +1422,47 @@ class _ScheduleGridWidget extends StatelessWidget {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.center,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              '$p',
-                              style: TextStyle(
-                                fontSize: 13,
-                                height: 1.15,
-                                fontWeight: FontWeight.bold,
-                                color: p == activePeriod
-                                    ? cs.onPrimaryContainer
-                                    : cs.onSurface,
+                        child: wide
+                            ? _widePeriod(cs, p)
+                            : Column(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    '$p',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      height: 1.15,
+                                      fontWeight: FontWeight.bold,
+                                      color: p == activePeriod
+                                          ? cs.onPrimaryContainer
+                                          : cs.onSurface,
+                                    ),
+                                  ),
+                                  if (p - 1 < periodTimes.length) ...[
+                                    Text(
+                                      periodTimes[p - 1][0],
+                                      style: TextStyle(
+                                        fontSize: 9,
+                                        height: 1.15,
+                                        color: p == activePeriod
+                                            ? cs.onPrimaryContainer
+                                            : cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    Text(
+                                      periodTimes[p - 1][1],
+                                      style: TextStyle(
+                                        fontSize: 9,
+                                        height: 1.15,
+                                        color: p == activePeriod
+                                            ? cs.onPrimaryContainer
+                                            : cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
-                            ),
-                            if (p - 1 < periodTimes.length) ...[
-                              Text(
-                                periodTimes[p - 1][0],
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  height: 1.15,
-                                  color: p == activePeriod
-                                      ? cs.onPrimaryContainer
-                                      : cs.onSurfaceVariant,
-                                ),
-                              ),
-                              Text(
-                                periodTimes[p - 1][1],
-                                style: TextStyle(
-                                  fontSize: 9,
-                                  height: 1.15,
-                                  color: p == activePeriod
-                                      ? cs.onPrimaryContainer
-                                      : cs.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
                       ),
                     ),
                   ),
@@ -1227,6 +1532,41 @@ class _ScheduleGridWidget extends StatelessWidget {
     );
   }
 
+  Widget _widePeriod(ColorScheme cs, int p) {
+    final active = p == activePeriod;
+    final times = p <= periodTimes.length ? periodTimes[p - 1] : null;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          width: 20,
+          child: Text(
+            '$p',
+            textAlign: TextAlign.center,
+            softWrap: false,
+            overflow: TextOverflow.visible,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.bold,
+              color: active ? cs.onPrimaryContainer : cs.onSurface,
+            ),
+          ),
+        ),
+        if (times != null) ...[
+          const SizedBox(width: 6),
+          Text(
+            '${times[0]}\n${times[1]}',
+            style: TextStyle(
+              fontSize: 11,
+              height: 1.25,
+              color: active ? cs.onPrimaryContainer : cs.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
   Widget _buildWeek(BuildContext context, int week, double colWidth) {
     final allDisplayed = <(Course, bool)>[
       // 非本周课程在下层。
@@ -1247,8 +1587,24 @@ class _ScheduleGridWidget extends StatelessWidget {
       return count;
     }
 
+    final exams = examsIn(week);
+    final cs = Theme.of(context).colorScheme;
     return Stack(
       children: [
+        if (wide && today?.$1 == week)
+          Positioned(
+            top: 0,
+            bottom: 0,
+            left: colWidth * (today!.$2 - 1),
+            width: colWidth,
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 1.5),
+              decoration: BoxDecoration(
+                color: cs.primary.withValues(alpha: .06),
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
         for (final (c, thisWeek) in allDisplayed)
           _buildCourseItem(
             context,
@@ -1258,7 +1614,101 @@ class _ScheduleGridWidget extends StatelessWidget {
             colWidth,
             overlapCountFor(c),
           ),
+        // 考试放在最上层，被盖住的课程在考试详情里列出。
+        for (final slot in exams)
+          _buildExamItem(
+            context,
+            slot,
+            colWidth,
+            allDisplayed
+                    .where(
+                      (r) =>
+                          r.$2 &&
+                          slot.overlaps(r.$1.day, r.$1.start, r.$1.length),
+                    )
+                    .length +
+                exams
+                    .where(
+                      (e) =>
+                          !identical(e, slot) &&
+                          slot.overlaps(e.day, e.start, e.length),
+                    )
+                    .length,
+          ),
       ],
+    );
+  }
+
+  /// 课程用浅色块，考试用实色块加「考试」标记；已结束的降为浅底描边。
+  Widget _buildExamItem(
+    BuildContext context,
+    ExamSlot slot,
+    double colWidth,
+    int overlapCount,
+  ) {
+    final cs = Theme.of(context).colorScheme;
+    final done = slot.exam.finished(DateTime.now());
+    final fg = done ? cs.onTertiaryContainer : cs.onTertiary;
+    final top = _topOf(slot.start);
+    final exam = slot.exam;
+    return Positioned(
+      top: top,
+      left: colWidth * (slot.day - 1),
+      width: colWidth,
+      height: _topOf(slot.start + slot.length - 1) + rowHeight - top,
+      child: Padding(
+        padding: const EdgeInsets.all(1.5),
+        child: Semantics(
+          button: true,
+          excludeSemantics: true,
+          label:
+              '考试，${exam.course}，${slot.time}${exam.room.isEmpty ? '' : '，${exam.room}'}',
+          onTap: () => onExamClick(slot),
+          child: Material(
+            color: done ? cs.tertiaryContainer : cs.tertiary,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: done ? BorderSide(color: cs.tertiary) : BorderSide.none,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => onExamClick(slot),
+              child: Padding(
+                padding: wide
+                    ? EdgeInsets.symmetric(
+                        horizontal: colWidth >= 120 ? 10 : 7,
+                        vertical: slot.length > 1 ? 5 : 2,
+                      )
+                    : const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+                child: wide
+                    ? _WideBlockContent(
+                        title: exam.course,
+                        color: fg,
+                        roomy: colWidth >= 120,
+                        badge: overlapCount > 0
+                            ? '考试 · 重叠+$overlapCount'
+                            : '考试',
+                        keep: 2,
+                        details: [
+                          (Icons.schedule_rounded, slot.time),
+                          if (exam.room.isNotEmpty)
+                            (Icons.place_outlined, exam.room),
+                          if (exam.seat.isNotEmpty)
+                            (Icons.event_seat_outlined, '座位 ${exam.seat}'),
+                          if (exam.name.isNotEmpty)
+                            (Icons.assignment_outlined, exam.name),
+                        ],
+                      )
+                    : _CompactExamContent(
+                        slot: slot,
+                        color: fg,
+                        overlapCount: overlapCount,
+                      ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1310,7 +1760,13 @@ class _ScheduleGridWidget extends StatelessWidget {
             onTap: () => onCourseClick(course, isThisWeek, week),
             borderRadius: BorderRadius.circular(12),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+              padding: wide
+                  ? EdgeInsets.symmetric(
+                      horizontal: colWidth >= 120 ? 10 : 7,
+                      // 单节课的矮格子收紧留白，保证教室放得下。
+                      vertical: course.length > 1 ? 6 : 2,
+                    )
+                  : const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12),
                 border: !isThisWeek
@@ -1321,147 +1777,411 @@ class _ScheduleGridWidget extends StatelessWidget {
               ),
               // 内容按格子高度取舍：先课程名，再教室；上课时间左侧节次列已有，
               // 只在三节以上的高格里补充。行数按系统字号换算后分配，避免溢出格子。
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
-                  final h = box.maxHeight / scale;
-                  final showOtherWeek = !isThisWeek && h >= 70;
-                  final showOverlap = overlapCount > 0 && h >= 62;
-                  const badgeHeight = 15.5, nameLine = 11 * 1.2;
-                  final roomSize = h < 84 ? 9.0 : 10.0;
-                  final roomLine = roomSize * 1.15;
-                  final gap = 2 / scale + .5;
-                  var left =
-                      h -
-                      (showOtherWeek ? badgeHeight : 0) -
-                      (showOverlap ? badgeHeight : 0);
-                  // 大字号下的单节课只剩两行：课名、教室各一行。
-                  final nameLines = left >= 76
-                      ? 3
-                      : course.room.isEmpty ||
-                            left >= nameLine * 2 + gap + roomLine
-                      ? 2
-                      : 1;
-                  left -= nameLines * nameLine;
-                  final roomLines = course.room.isEmpty
-                      ? 0
-                      : ((left - gap) / roomLine).floor().clamp(0, 3);
-                  if (roomLines > 0) left -= roomLines * roomLine + gap;
-                  final showTime = times != null && h >= 150 && left >= 24;
-                  if (showTime) left -= 24;
-                  final showAssess =
-                      course.assessment.isNotEmpty && h >= 150 && left >= 15;
-                  return ClipRect(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        if (showOtherWeek)
-                          Container(
-                            margin: const EdgeInsets.only(bottom: 2),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 3,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: cs.surfaceContainerHighest,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              '非本周',
-                              maxLines: 1,
-                              softWrap: false,
-                              style: TextStyle(
-                                fontSize: 8,
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        if (showOverlap)
-                          Container(
-                            margin: const EdgeInsets.only(bottom: 2),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: cs.primary.withValues(alpha: 0.16),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              '重叠+$overlapCount',
-                              maxLines: 1,
-                              softWrap: false,
-                              style: TextStyle(
-                                fontSize: 8,
-                                fontWeight: FontWeight.bold,
-                                color: fg,
-                              ),
-                            ),
-                          ),
-                        Text(
-                          course.name,
-                          style: TextStyle(
-                            fontSize: 11,
-                            height: 1.2,
-                            fontWeight: FontWeight.bold,
-                            color: fg,
-                          ),
-                          maxLines: nameLines,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                        ),
-                        if (roomLines > 0)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              '@${course.room}',
-                              style: TextStyle(
-                                fontSize: roomSize,
-                                height: 1.15,
-                                color: fg,
-                              ),
-                              maxLines: roomLines,
-                              overflow: TextOverflow.ellipsis,
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        if (showTime)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              '${times[0]}\n${times[1]}',
-                              style: TextStyle(
-                                fontSize: 9,
-                                color: fg.withValues(alpha: 0.9),
-                                height: 1.1,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        if (showAssess)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 1),
-                            child: Text(
-                              course.assessment,
-                              style: TextStyle(
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                                color: fg,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
+              child: wide
+                  ? _WideBlockContent(
+                      title: course.name,
+                      details: [
+                        if (course.room.isNotEmpty)
+                          (Icons.place_outlined, course.room),
+                        if (times != null)
+                          (Icons.schedule_rounded, '${times[0]}–${times[1]}'),
+                        if (course.teacher.isNotEmpty)
+                          (Icons.person_outline_rounded, course.teacher),
+                        if (course.assessment.isNotEmpty)
+                          (Icons.assignment_outlined, course.assessment),
                       ],
+                      color: fg,
+                      roomy: colWidth >= 120,
+                      badge: overlapCount > 0
+                          ? '重叠+$overlapCount'
+                          : isThisWeek
+                          ? null
+                          : '非本周',
+                    )
+                  : LayoutBuilder(
+                      builder: (context, box) {
+                        final scale =
+                            MediaQuery.textScalerOf(context).scale(10) / 10;
+                        final h = box.maxHeight / scale;
+                        final showOtherWeek = !isThisWeek && h >= 70;
+                        final showOverlap = overlapCount > 0 && h >= 62;
+                        const badgeHeight = 15.5, nameLine = 11 * 1.2;
+                        final roomSize = h < 84 ? 9.0 : 10.0;
+                        final roomLine = roomSize * 1.15;
+                        final gap = 2 / scale + .5;
+                        var left =
+                            h -
+                            (showOtherWeek ? badgeHeight : 0) -
+                            (showOverlap ? badgeHeight : 0);
+                        // 大字号下的单节课只剩两行：课名、教室各一行。
+                        final nameLines = left >= 76
+                            ? 3
+                            : course.room.isEmpty ||
+                                  left >= nameLine * 2 + gap + roomLine
+                            ? 2
+                            : 1;
+                        left -= nameLines * nameLine;
+                        final roomLines = course.room.isEmpty
+                            ? 0
+                            : ((left - gap) / roomLine).floor().clamp(0, 3);
+                        if (roomLines > 0) left -= roomLines * roomLine + gap;
+                        final showTime =
+                            times != null && h >= 150 && left >= 24;
+                        if (showTime) left -= 24;
+                        final showAssess =
+                            course.assessment.isNotEmpty &&
+                            h >= 150 &&
+                            left >= 15;
+                        return ClipRect(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              if (showOtherWeek)
+                                Container(
+                                  margin: const EdgeInsets.only(bottom: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 3,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: cs.surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    '非本周',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      fontSize: 8,
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              if (showOverlap)
+                                Container(
+                                  margin: const EdgeInsets.only(bottom: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: cs.primary.withValues(alpha: 0.16),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    '重叠+$overlapCount',
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      fontSize: 8,
+                                      fontWeight: FontWeight.bold,
+                                      color: fg,
+                                    ),
+                                  ),
+                                ),
+                              Text(
+                                course.name,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  height: 1.2,
+                                  fontWeight: FontWeight.bold,
+                                  color: fg,
+                                ),
+                                maxLines: nameLines,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                              ),
+                              if (roomLines > 0)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    '@${course.room}',
+                                    style: TextStyle(
+                                      fontSize: roomSize,
+                                      height: 1.15,
+                                      color: fg,
+                                    ),
+                                    maxLines: roomLines,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              if (showTime)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    '${times[0]}\n${times[1]}',
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      color: fg.withValues(alpha: 0.9),
+                                      height: 1.1,
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              if (showAssess)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 1),
+                                  child: Text(
+                                    course.assessment,
+                                    style: TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.bold,
+                                      color: fg,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+/// 宽屏课程块：左对齐、字号更大，格子有余量时依次补上时间、教师和考核方式。
+class _WideBlockContent extends StatelessWidget {
+  final String title;
+
+  /// 按重要程度排列；前 [keep] 条先于课名换行占位。
+  final List<(IconData, String)> details;
+  final int keep;
+  final Color color;
+  final bool roomy;
+  final String? badge;
+  const _WideBlockContent({
+    required this.title,
+    required this.details,
+    this.keep = 1,
+    required this.color,
+    required this.roomy,
+    required this.badge,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final nameStyle = TextStyle(
+      fontSize: roomy ? 14 : 12.5,
+      height: 1.2,
+      fontWeight: FontWeight.bold,
+      color: color,
+    );
+    final detailStyle = TextStyle(
+      fontSize: roomy ? 12 : 11,
+      height: 1.2,
+      color: color,
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        final scaler = MediaQuery.textScalerOf(context);
+        // 各留 1dp 给取整误差。
+        final nameLine = scaler.scale(nameStyle.fontSize!) * 1.2 + 1;
+        final detailLine = scaler.scale(detailStyle.fontSize!) * 1.2 + 1;
+        const gap = 3.0;
+        // 先保住课名一行、首要信息和角标，再让课名换行，剩下的高度给其余信息。
+        var left = box.maxHeight - nameLine;
+        bool take() {
+          if (left < detailLine + gap) return false;
+          left -= detailLine + gap;
+          return true;
+        }
+
+        var kept = details.isNotEmpty && take() ? 1 : 0;
+        final showBadge = badge != null && take();
+        while (kept > 0 && kept < keep && kept < details.length && take()) {
+          kept++;
+        }
+        final painter = TextPainter(
+          text: TextSpan(
+            text: title,
+            style: DefaultTextStyle.of(context).style.merge(nameStyle),
+          ),
+          textDirection: Directionality.of(context),
+          textScaler: scaler,
+          maxLines: 3,
+        )..layout(maxWidth: box.maxWidth);
+        final wanted = painter.computeLineMetrics().length;
+        painter.dispose();
+        final extraName = (left / nameLine).floor().clamp(
+          0,
+          (wanted - 1).clamp(0, 2),
+        );
+        left -= extraName * nameLine;
+        while (kept > 0 && kept < details.length && take()) {
+          kept++;
+        }
+
+        return ClipRect(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (showBadge)
+                Container(
+                  height: detailLine,
+                  margin: const EdgeInsets.only(bottom: gap),
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: .12),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Text(
+                    badge!,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: detailStyle.copyWith(
+                      fontSize: 10,
+                      height: 1.3,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              Text(
+                title,
+                maxLines: 1 + extraName,
+                overflow: TextOverflow.ellipsis,
+                style: nameStyle,
+              ),
+              for (final (icon, text) in details.take(kept))
+                Padding(
+                  padding: const EdgeInsets.only(top: gap),
+                  child: Row(
+                    children: [
+                      if (roomy) ...[
+                        Icon(icon, size: 13, color: color),
+                        const SizedBox(width: 4),
+                      ],
+                      Expanded(
+                        child: Text(
+                          text,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: detailStyle,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// 手机上的考试格：列宽只有四十多 dp，考试时间分两行写全，优先于教室。
+class _CompactExamContent extends StatelessWidget {
+  final ExamSlot slot;
+  final Color color;
+  final int overlapCount;
+  const _CompactExamContent({
+    required this.slot,
+    required this.color,
+    required this.overlapCount,
+  });
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final scaler = MediaQuery.textScalerOf(context);
+      final nameLine = scaler.scale(11) * 1.2 + .5;
+      final smallLine = scaler.scale(9) * 1.15 + .5;
+      final timeLine = scaler.scale(10) * 1.15 + .5;
+      final badgeLine = smallLine + 4;
+      final room = slot.exam.room;
+      // 大字号的单节格放不下两行时间，缩小写全，不截断。
+      final timeHeight = (box.maxHeight - nameLine - 2).clamp(
+        0.0,
+        timeLine * 2,
+      );
+      var left = box.maxHeight - nameLine - timeHeight - 2;
+      final showBadge = left >= badgeLine;
+      if (showBadge) left -= badgeLine;
+      final roomLines = room.isEmpty || left < smallLine + 2
+          ? 0
+          : ((left - 2) / smallLine).floor().clamp(1, 2);
+      if (roomLines > 0) left -= roomLines * smallLine + 2;
+      final extraName = (left / nameLine).floor().clamp(0, 2);
+      return ClipRect(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (showBadge)
+              Container(
+                height: badgeLine - 2,
+                margin: const EdgeInsets.only(bottom: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: .18),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    overlapCount > 0 ? '考试+$overlapCount' : '考试',
+                    style: TextStyle(
+                      fontSize: 9,
+                      height: 1.15,
+                      fontWeight: FontWeight.bold,
+                      color: color,
+                    ),
+                  ),
+                ),
+              ),
+            Text(
+              slot.exam.course,
+              maxLines: 1 + extraName,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11,
+                height: 1.2,
+                fontWeight: FontWeight.bold,
+                color: color,
+              ),
+            ),
+            const SizedBox(height: 2),
+            SizedBox(
+              height: timeHeight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  slot.to == null
+                      ? '${slot.from}\n开始'
+                      : '${slot.from}\n–${slot.to}',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 10,
+                    height: 1.15,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+              ),
+            ),
+            if (roomLines > 0)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text(
+                  '@$room',
+                  maxLines: roomLines,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 9, height: 1.15, color: color),
+                ),
+              ),
+          ],
+        ),
+      );
+    },
+  );
 }

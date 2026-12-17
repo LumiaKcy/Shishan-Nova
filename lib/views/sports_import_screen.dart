@@ -336,11 +336,6 @@ class _SportsImportScreenState extends State<SportsImportScreen> {
                       padding: const EdgeInsets.only(top: 8),
                       child: Text(_message),
                     ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    '学校登录状态在应用内复用。读取的成绩按当前账号加密保存在本机。',
-                    style: TextStyle(fontSize: 12),
-                  ),
                 ],
               ),
             ),
@@ -349,7 +344,7 @@ class _SportsImportScreenState extends State<SportsImportScreen> {
             const LinearProgressIndicator(),
           Expanded(
             child: _web == null
-                ? const Center(child: Text('登录由学校官方页面处理'))
+                ? const SizedBox()
                 : SchoolSyncViewport(
                     controller: _web!,
                     showPage: _showPage,

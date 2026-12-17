@@ -100,7 +100,7 @@ void main() {
       await tester.tap(find.text('年度体测与预约'));
       await tester.pumpAndSettle();
       expect(find.byType(SportsOfficialScreen), findsOneWidget);
-      expect(find.textContaining('年度体质测试及预约在官方页面查看'), findsOneWidget);
+      expect(find.textContaining('体测成绩和预约请在学校页面办理'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       c.dispose();

@@ -47,11 +47,9 @@ class AccountScreen extends StatelessWidget {
               : portalLabel);
 
     final userSub = state.demo
-        ? '仅展示示例数据，不会请求学校接口'
+        ? '示例数据'
         : (user == null
-              ? (controller.schoolPortalConnected
-                    ? '读取资料后建立本机档案'
-                    : '连接学校账号后可同步课表、成绩和考试')
+              ? (controller.schoolPortalConnected ? '尚未读取资料' : '未连接学校账号')
               : '本机档案 · $portalLabel');
 
     return ListView(
@@ -139,7 +137,7 @@ class AccountScreen extends StatelessWidget {
           child: _ServiceRow(
             icon: Icons.swap_vert_rounded,
             title: '首页管理',
-            desc: '调整常用入口、模块顺序与显示内容',
+            desc: '常用入口与模块顺序',
           ),
         ),
         SegmentItem(
@@ -149,7 +147,7 @@ class AccountScreen extends StatelessWidget {
           child: const _ServiceRow(
             icon: Icons.widgets_outlined,
             title: '桌面小部件',
-            desc: '2×2 下一节课与 4×2 今日课表，附小米查找指引',
+            desc: '下一节课、今日课表',
           ),
         ),
         SegmentItem(
@@ -170,7 +168,7 @@ class AccountScreen extends StatelessWidget {
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             subtitle: const Text(
-              '从系统壁纸提取配色（Android 12+）。关闭或不支持时默认使用华农绿（#00712F）。',
+              'Android 12 及以上可用',
               style: TextStyle(fontSize: 12),
             ),
             value: controller.dynamicColorEnabled,
@@ -198,10 +196,7 @@ class AccountScreen extends StatelessWidget {
                 '底栏液态玻璃',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              subtitle: const Text(
-                '底部导航栏改为悬浮的半透明玻璃，内容从下方透出。默认关闭。',
-                style: TextStyle(fontSize: 12),
-              ),
+              subtitle: const Text('悬浮样式', style: TextStyle(fontSize: 12)),
               value: controller.glassNavBarEnabled,
               onChanged: (val) => controller.toggleGlassNavBar(val),
             ),
@@ -209,25 +204,16 @@ class AccountScreen extends StatelessWidget {
         const SizedBox(height: 20),
 
         // ─── Privacy & Security Promises ───
-        const SectionHeader('安心使用'),
+        const SectionHeader('隐私'),
         ...[
-          const _PromiseItem(
-            icon: Icons.key_rounded,
-            title: '密码不落盘',
-            desc: '仅在本次认证中使用，不自动保存或重复提交。',
-          ),
+          const _PromiseItem(icon: Icons.key_rounded, title: '密码', desc: '不保存'),
           const _PromiseItem(
             icon: Icons.phone_android_rounded,
-            title: '数据在本机',
-            desc: '登录令牌、考试与生活服务缓存加密保存；课表和成绩仅保存在本机，退出时清除。',
-          ),
-          _PromiseItem(
-            icon: Icons.dns_rounded,
-            title: '连接到哪里',
-            desc: '通过学校统一身份认证连接官方系统，课表、成绩和考试数据保存在本机。',
+            title: '数据',
+            desc: '只存在本机，退出账号时清除',
           ),
         ].asMap().entries.map(
-          (e) => SegmentItem(index: e.key, count: 3, child: e.value),
+          (e) => SegmentItem(index: e.key, count: 2, child: e.value),
         ),
 
         // ─── Logout Button ───
@@ -274,7 +260,7 @@ class AccountScreen extends StatelessWidget {
 
         const SizedBox(height: 24),
         Text(
-          '狮山日日新 $appVersion · Flutter 重构版\nMaterial 3 Expressive · 华农绿 & 壁纸动态取色',
+          '狮山日日新 $appVersion',
           style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
           textAlign: TextAlign.center,
         ),

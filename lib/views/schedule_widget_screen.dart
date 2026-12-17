@@ -49,14 +49,14 @@ const _widgetSpecs = <_WidgetSpec>[
     size: ScheduleWidgetSize.small,
     title: '下一节课',
     dimensions: '2 × 2',
-    description: '聚焦即将开始或正在进行的下一节课，显示时间、教室与倒计时。',
+    description: '时间、教室与倒计时',
     icon: Icons.crop_square_rounded,
   ),
   _WidgetSpec(
     size: ScheduleWidgetSize.medium,
     title: '今日课表',
     dimensions: '4 × 2',
-    description: '展示今日或下一教学日课程清单，不用打开应用就能核对全天安排。',
+    description: '今天或下一教学日的全部课程',
     icon: Icons.calendar_view_day_rounded,
   ),
 ];
@@ -234,9 +234,7 @@ class _ScheduleWidgetScreenState extends State<ScheduleWidgetScreen>
                     '可用规格',
                     _loadingStatus
                         ? '检查中…'
-                        : (_status.canPin
-                              ? '本地只读 · 支持桌面固定'
-                              : '本地只读 · 需从桌面列表添加'),
+                        : (_status.canPin ? '可直接添加到桌面' : '需从桌面列表添加'),
                   ),
                   ..._widgetSpecs.map(
                     (spec) => Padding(

@@ -68,7 +68,12 @@ void main() {
               scrollable: find.byType(Scrollable).first,
             );
             final selector = find.byType(DropdownButtonFormField<String>).first;
-            await tester.ensureVisible(selector);
+            // 居中露出，避免停在顶栏边缘点不到。
+            await Scrollable.ensureVisible(
+              tester.element(selector),
+              alignment: .5,
+            );
+            await tester.pumpAndSettle();
             await tester.tap(selector);
             await tester.pumpAndSettle();
             await tester.tap(find.text('二教').last);

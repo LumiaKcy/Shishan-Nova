@@ -184,8 +184,6 @@ class _SouthLakeScreenState extends State<SouthLakeScreen> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const Text('健康云的学期累计次数与每日考勤流水分开展示。'),
-            const SizedBox(height: 12),
             ListTile(
               title: const Text('考勤学期'),
               subtitle: Text(_term.label),
@@ -299,13 +297,6 @@ class _SouthLakeScreenState extends State<SouthLakeScreen> {
                   );
                 },
               ),
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Text(
-                  '当前官方统计页未提供减免、未减免字段，不将其补零，也不自行推算。',
-                  style: TextStyle(fontSize: 12),
-                ),
-              ),
             ],
             if (day != null) ...[
               const SizedBox(height: 12),
@@ -314,9 +305,9 @@ class _SouthLakeScreenState extends State<SouthLakeScreen> {
               if (changed)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text('筛选已更改，下方仍是上次日期和学期的记录，请点击查询更新。'),
+                  child: Text('筛选已更改，请重新查询'),
                 ),
-              Text('官方返回 ${day.total} 条流水。流水条数、刷卡次数均不直接换算为环湖跑圈数。'),
+              Text('共 ${day.total} 条流水，条数不等于环湖跑圈数'),
               if (day.rows.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(16),
@@ -376,7 +367,7 @@ class _SouthLakeScreenState extends State<SouthLakeScreen> {
             if (report == null && _legacy == null)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 20),
-                child: Text('连接官方健康云后读取各学期次数，以及所选日期的考勤流水。'),
+                child: Text('尚未查询'),
               ),
             if (_legacy != null)
               Card.filled(
@@ -392,11 +383,6 @@ class _SouthLakeScreenState extends State<SouthLakeScreen> {
                   ],
                 ),
               ),
-            const SizedBox(height: 16),
-            const Text(
-              '查询时自动连接健康云。记录按本机档案加密保存，退出账号时清理。',
-              style: TextStyle(fontSize: 12),
-            ),
           ],
         ),
       );

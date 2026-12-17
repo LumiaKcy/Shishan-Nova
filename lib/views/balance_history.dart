@@ -107,7 +107,7 @@ class _History extends State<BalanceHistory> {
           '余额趋势 · 最近 ${days.length} 个查询日',
           style: Theme.of(context).textTheme.titleMedium,
         ),
-        if (days.length == 1) const Text('下次跨日查询后可比较变化。'),
+        if (days.length == 1) const Text('明天再查询后显示变化'),
         for (final e in days.entries.toList().reversed)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),

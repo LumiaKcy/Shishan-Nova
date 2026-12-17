@@ -64,6 +64,8 @@ class MainActivity : FlutterActivity() {
                             requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 481)
                         } else result.success(getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled())
                     }
+                    "status" -> result.success(StudyAlarm.status(this))
+                    "test" -> { StudyAlarm.test(this); result.success(null) }
                     "low" -> { StudyAlarm.notifyUser(this, 482, "宿舍余额不足", call.arguments as String); result.success(null) }
                     else -> result.notImplemented()
                 }

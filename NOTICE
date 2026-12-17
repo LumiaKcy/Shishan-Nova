@@ -18,7 +18,10 @@ Copyright 2026 狮山日日新 contributors
   https://github.com/google/material-design-icons
 
 - 动效弹簧参数取自 AndroidX Compose Material 3（Apache License 2.0）。
-- 液态玻璃底栏的配色与模糊参数参考 miuix（Apache License 2.0）。
+- 液态玻璃底栏的着色器、材质参数与动效移植自 miuix，有改动。
+  Copyright 2026, compose-miuix-ui contributors
+  Apache License 2.0，见 shaders/LICENSE-miuix.txt。
+  https://github.com/compose-miuix-ui/miuix
 
 - 内置校巴站点 lib/services/bundled_stations.dart
   来自学校公开的校巴站点信息，仅作离线参考。

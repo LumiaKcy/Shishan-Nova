@@ -280,7 +280,7 @@ class _State extends State<LibrarySeats> {
           ),
         ],
         const SizedBox(height: 18),
-        const Text('选中座位后查看可约时段。仅供本人预约，请按时到馆签到。'),
+        const Text('请按时到馆签到'),
       ],
     );
   }

@@ -112,7 +112,7 @@ class TodayScreen extends StatelessWidget {
         ? '堂课待上\n${spans[0]!.$1.hour.toString().padLeft(2, '0')}:${spans[0]!.$1.minute.toString().padLeft(2, '0')} 开始第一堂'
         : nextIdx != null
         ? '堂课待上\n下一堂 ${courseTime(todayCourses[nextIdx])![0]}'
-        : '堂课待上\n按自己的节奏来';
+        : '堂课待上';
     final heroDetail = allDone
         ? (tomorrowCourses.isEmpty
               ? '明天没有课，好好休息。'
@@ -121,7 +121,7 @@ class TodayScreen extends StatelessWidget {
         ? '${courseTime(todayCourses[liveIdx])![1]} 下课${where(todayCourses[liveIdx])} · ${waitingCount > 0 ? '之后还有 $waitingCount 堂课' : '今天最后一堂课'}'
         : nextIdx != null
         ? '${todayCourses[nextIdx].name}${where(todayCourses[nextIdx])}'
-        : '课程、地点与时间，出门前看一眼。';
+        : (remaining.isEmpty ? '' : todayCourses[remaining.first].name);
 
     final overview = HeroCard(
       child: Column(
@@ -189,11 +189,11 @@ class TodayScreen extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             !imported
-                ? '从学校教务导入一次，之后离线也能看今天的课。'
+                ? '导入后可离线查看'
                 : snapshot.startDate == null
-                ? '设置第 1 教学周的周一日期后，启用今天课程与自动定位。'
+                ? '设置后显示今天的课程'
                 : week == null
-                ? '可手动切换周次查看课表。'
+                ? '可在课表页切换周次'
                 : todayCourses.isEmpty
                 ? (tomorrowCourses.isEmpty
                       ? '明天也没有课，好好休息。'
@@ -420,7 +420,7 @@ class TodayScreen extends StatelessWidget {
                 ].join(' · '),
               ),
               const SizedBox(height: 6),
-              const Text('来自上次查询 · 点击核对完整安排', style: TextStyle(fontSize: 12)),
+              const Text('来自上次查询', style: TextStyle(fontSize: 12)),
             ],
           ),
         ),
@@ -451,17 +451,14 @@ class TodayScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '喜欢这样的日常？',
+                      '当前为演示模式',
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         fontSize: 16,
                       ),
                     ),
                     SizedBox(height: 4),
-                    Text(
-                      '退出演示，连接校园账号，换成你的课表与成绩。',
-                      style: TextStyle(fontSize: 13),
-                    ),
+                    Text('点按退出', style: TextStyle(fontSize: 13)),
                   ],
                 ),
               ),

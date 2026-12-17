@@ -11,6 +11,7 @@ import 'package:shishan_campus/controllers/campus_controller.dart';
 import 'package:shishan_campus/controllers/guide_controller.dart';
 import 'package:shishan_campus/theme/theme.dart';
 import 'package:shishan_campus/views/campus_nav_bar.dart';
+import 'package:shishan_campus/views/exam_screen.dart';
 import 'package:shishan_campus/views/glass_nav_bar.dart';
 import 'package:shishan_campus/views/main_scaffold.dart';
 
@@ -101,65 +102,170 @@ void main() {
       },
     );
   }
-  testWidgets('phone bar: 64dp tall, icon only, labelled for screen readers', (
-    tester,
-  ) async {
+  testWidgets('phone bar: M3E pill, labels always shown', (tester) async {
     final handle = tester.ensureSemantics();
     final (c, g) = await pump(tester, const Size(390, 844));
     final bar = find.byType(CampusNavBar);
-    expect(tester.getSize(bar), const Size(390, 64));
-    expect(find.descendant(of: bar, matching: find.byType(Text)), findsNothing);
+    expect(tester.getSize(bar), const Size(390, 76));
     for (final (label, selected) in [('今天', true), ('课表', false)]) {
+      final text = find.descendant(of: bar, matching: find.text(label));
+      expect(text, findsOneWidget);
       expect(
-        tester.getSemantics(
-          find.descendant(of: bar, matching: find.byTooltip(label)),
-        ),
-        isSemantics(
-          label: label,
-          isButton: true,
-          hasSelectedState: true,
-          isSelected: selected,
-          hasTapAction: true,
-        ),
+        tester.getSemantics(text),
+        isSemantics(hasSelectedState: true, isSelected: selected),
       );
     }
-    final pills = find.descendant(
-      of: bar,
-      matching: find.byType(AnimatedContainer),
-    );
-    for (var i = 0; i < 3; i++) {
-      expect(tester.getSize(pills.at(i)), const Size(64, 36));
-    }
-    // 整个三分之一宽度都能点，不限于胶囊。
     await tester.tapAt(tester.getRect(bar).bottomRight - const Offset(4, 4));
     await tester.pumpAndSettle();
     expect(tester.widget<CampusNavBar>(bar).selectedIndex, 2);
-
-    // 按下立即缩小，松手回弹时略微超过原大小。
-    double scale() => tester
-        .widget<ScaleTransition>(
-          find
-              .descendant(of: bar, matching: find.byType(ScaleTransition))
-              .first,
-        )
-        .scale
-        .value;
-    final press = await tester.startGesture(tester.getCenter(pills.first));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(scale(), closeTo(.92, .001));
-    await press.up();
-    await tester.pump();
-    var peak = 0.0;
-    for (var i = 0; i < 20; i++) {
-      await tester.pump(const Duration(milliseconds: 16));
-      if (scale() > peak) peak = scale();
-    }
-    expect(peak, greaterThan(1));
-    await tester.pumpAndSettle();
-    expect(scale(), 1);
-    expect(tester.widget<CampusNavBar>(bar).selectedIndex, 0);
     handle.dispose();
+    await tester.pumpWidget(const SizedBox());
+    c.dispose();
+    g.dispose();
+  });
+
+  testWidgets('glass indicator stretches, follows a finger and lets go', (
+    tester,
+  ) async {
+    var selected = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatefulBuilder(
+          builder: (context, setState) => Scaffold(
+            bottomNavigationBar: GlassNavBar(
+              tabs: const [
+                NavTab(icon: NavSymbols.today, label: '今天'),
+                NavTab(icon: NavSymbols.timetable, label: '课表'),
+                NavTab(icon: NavSymbols.academics, label: '学业'),
+              ],
+              selectedIndex: selected,
+              onSelected: (i) => setState(() => selected = i),
+            ),
+          ),
+        ),
+      ),
+    );
+    double width() => tester
+        .getSize(
+          find.descendant(
+            of: find.byType(GlassNavBar),
+            matching: find.byWidgetPredicate(
+              (w) => w is DecoratedBox && w.decoration is ShapeDecoration,
+            ),
+          ),
+        )
+        .width;
+    final rest = width();
+    await tester.tap(find.text('学业'));
+    var widest = 0.0;
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      if (width() > widest) widest = width();
+    }
+    expect(widest, greaterThan(rest + 10));
+    await tester.pumpAndSettle();
+    expect(selected, 2);
+    expect(width(), closeTo(rest, .5));
+
+    // 竖着滑开不算选择，胶囊回到原处。
+    final slide = await tester.startGesture(tester.getCenter(find.text('今天')));
+    await slide.moveBy(const Offset(0, -200));
+    await slide.up();
+    await tester.pumpAndSettle();
+    expect(selected, 2);
+    final pill = tester.getCenter(
+      find.descendant(
+        of: find.byType(GlassNavBar),
+        matching: find.byWidgetPredicate(
+          (w) => w is DecoratedBox && w.decoration is ShapeDecoration,
+        ),
+      ),
+    );
+    expect(pill.dx, closeTo(tester.getCenter(find.text('学业')).dx, 1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('glass indicator follows a finger that never pauses', (
+    tester,
+  ) async {
+    var selected = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: StatefulBuilder(
+          builder: (context, setState) => Scaffold(
+            bottomNavigationBar: GlassNavBar(
+              tabs: const [
+                NavTab(icon: NavSymbols.today, label: '今天'),
+                NavTab(icon: NavSymbols.timetable, label: '课表'),
+                NavTab(icon: NavSymbols.academics, label: '学业'),
+              ],
+              selectedIndex: selected,
+              onSelected: (i) => setState(() => selected = i),
+            ),
+          ),
+        ),
+      ),
+    );
+    Rect pill() => tester.getRect(
+      find.descendant(
+        of: find.byType(GlassNavBar),
+        matching: find.byWidgetPredicate(
+          (w) => w is DecoratedBox && w.decoration is ShapeDecoration,
+        ),
+      ),
+    );
+    final from = tester.getCenter(find.text('今天'));
+    final to = tester.getCenter(find.text('学业'));
+    for (final (start, end, index) in [(from, to, 2), (to, from, 0)]) {
+      final finger = await tester.startGesture(start);
+      await tester.pump(const Duration(milliseconds: 200));
+      const frames = 40;
+      for (var i = 1; i <= frames; i++) {
+        await finger.moveTo(Offset.lerp(start, end, i / frames)!);
+        await tester.pump(const Duration(milliseconds: 16));
+        if (i >= 12 && i < frames) {
+          final x = Offset.lerp(start, end, i / frames)!.dx;
+          expect((pill().center.dx - x).abs(), lessThan(40), reason: '第 $i 帧');
+        }
+      }
+      // 停住不松手时，胶囊收拢并停在手指下。
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(pill().center.dx, closeTo(end.dx, 2));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(selected, index);
+      expect(pill().center.dx, closeTo(end.dx, 2));
+    }
+  });
+
+  testWidgets('exam list runs under the floating bar and can clear it', (
+    tester,
+  ) async {
+    final (c, g) = await pump(tester, const Size(390, 600));
+    await c.toggleGlassNavBar(true);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('学业'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('考试').first);
+    await tester.pumpAndSettle();
+    final list = find.descendant(
+      of: find.byType(ExamScreen),
+      matching: find.byType(ListView),
+    );
+    expect(tester.getRect(list).bottom, 600);
+    await tester.drag(list, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    final bar = tester.getRect(
+      find.descendant(
+        of: find.byType(GlassNavBar),
+        matching: find.byType(ClipRRect),
+      ),
+    );
+    expect(
+      tester.getRect(find.textContaining('以学校最新安排为准')).bottom,
+      lessThan(bar.top),
+    );
     await tester.pumpWidget(const SizedBox());
     c.dispose();
     g.dispose();
@@ -218,11 +324,11 @@ void main() {
       isTrue,
     );
 
-    // 三个标签按手机可用宽度收窄，胶囊仍为 64dp 高、距底 12dp。
+    // 三个标签按手机可用宽度收窄，胶囊为 56dp 高、距底 12dp。
     final glass = tester.getRect(
       find.descendant(of: bar, matching: find.byType(ClipRRect)),
     );
-    expect(glass.size, const Size(224, 64));
+    expect(glass.size, const Size(280, 56));
     expect(glass.center.dx, 195);
     expect(glass.bottom, 844 - 12);
 

@@ -785,14 +785,6 @@ Future<void> showScheduleAppearanceSheet(
                     '课表外观与背景',
                     style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                   ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '使用系统图片选择器挑选课表背景，无需额外存储权限；背景图会自动叠加浅/深色遮罩以保证节次和文字可读。',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -805,11 +797,7 @@ Future<void> showScheduleAppearanceSheet(
                               await controller.setScheduleBackground(picked);
                             } else if (sheetContext.mounted) {
                               ScaffoldMessenger.of(sheetContext).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    '未选择背景图片（仅支持在 Android 设备从系统相册选取）',
-                                  ),
-                                ),
+                                const SnackBar(content: Text('未选择图片')),
                               );
                             }
                           },

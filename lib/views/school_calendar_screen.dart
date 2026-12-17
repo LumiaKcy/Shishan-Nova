@@ -123,14 +123,12 @@ class _SchoolCalendarScreenState extends State<SchoolCalendarScreen> {
                           },
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    '第一、二学期同图 · 双指缩放，拖动查看。周次起点以校历第 1 周为准，报到或上课日期可能不同。',
-                  ),
+                  const Text('双指可缩放。报到和上课日期可能与第 1 周起点不同。'),
                   const SizedBox(height: 4),
                   Text(
                     _checked == null
                         ? '首次查看需要联网，之后可离线查看'
-                        : '图片缓存于 ${DateFormat('yyyy-MM-dd HH:mm').format(_checked!.toLocal())} · 可离线查看',
+                        : '更新于 ${DateFormat('yyyy-MM-dd HH:mm').format(_checked!.toLocal())}',
                   ),
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,

@@ -119,7 +119,7 @@ class _CampusCardScreenState extends State<CampusCardScreen> {
                 },
                 const SizedBox(height: 20),
                 Text(
-                  '官方网页在系统浏览器打开，登录态由学校系统管理；本客户端不收集身份证号或校园卡密码，不模拟统一身份认证抓取个人数据。资料核对于 $campusCardDocDate。',
+                  '资料核对于 $campusCardDocDate',
                   style: Theme.of(context).textTheme.bodySmall
                       ?.copyWith(color: cs.onSurfaceVariant),
                 ),
@@ -154,7 +154,7 @@ class _CampusCardScreenState extends State<CampusCardScreen> {
           ),
           const SizedBox(height: 14),
           Text(
-            '校园卡服务中心',
+            '校园卡',
             style: tt.headlineSmall?.copyWith(
               color: cs.onPrimaryContainer,
               fontWeight: FontWeight.w800,
@@ -162,7 +162,7 @@ class _CampusCardScreenState extends State<CampusCardScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            '余额、交易流水与虚拟卡码由学校官方系统托管，本客户端不虚构账单数据。可在此直达官方可达入口，或离线办理挂失指引、网点定位与报错排查。',
+            '余额、流水和虚拟卡码请在学校官方页面查看。',
             style: tt.bodyMedium?.copyWith(
               color: cs.onPrimaryContainer,
               height: 1.45,
@@ -418,7 +418,7 @@ class _CampusCardScreenState extends State<CampusCardScreen> {
           '卡片遗失请先立即挂失（5 分钟全校生效）。若需自助补办学生卡：务必携带身份证、卡内余额须大于 15 元工本费，且已挂失的卡必须先解挂再补卡；门禁、南湖跑、图书馆与教室多媒体通常需 24 小时后生效。',
         ),
         const SizedBox(height: 16),
-        const SectionHeader('24 小时及官方服务热线', '点击直达系统拨号盘'),
+        const SectionHeader('24 小时及官方服务热线'),
         for (final entry in campusCardContacts.asMap().entries)
           SegmentItem(
             index: entry.key,

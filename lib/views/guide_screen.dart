@@ -116,9 +116,9 @@ class _GuideScreenState extends State<GuideScreen> {
         if (showLocal)
           Card.filled(
             child: ListTile(
-              leading: const Icon(Icons.auto_awesome_rounded),
+              leading: const Icon(Icons.smart_toy_outlined),
               title: const Text('人工智能广场与狮小耘'),
-              subtitle: const Text('本地补充攻略 · 官方入口与使用说明'),
+              subtitle: const Text('入口与使用说明'),
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => controller.open(aiCampusGuide),
             ),

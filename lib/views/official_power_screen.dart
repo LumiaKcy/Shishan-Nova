@@ -144,9 +144,7 @@ class _OfficialPowerScreenState extends State<OfficialPowerScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Text(
-                    demo ? '演示数据，仅供预览。' : '显示学校水电系统的默认房间。今日消费尚未计入，余额以学校结算为准。',
-                  ),
+                  Text(demo ? '演示数据，仅供预览。' : '不含今日用电，以学校结算为准'),
                   if (!demo)
                     BalanceHistory(
                       widget.controller.accountUsername,
@@ -167,7 +165,8 @@ class _OfficialPowerScreenState extends State<OfficialPowerScreen> {
                     FilledButton(
                       onPressed: () async {
                         await openSchoolAccount(context, widget.controller);
-                        if (mounted && widget.controller.schoolPortalConnected) {
+                        if (mounted &&
+                            widget.controller.schoolPortalConnected) {
                           await _load();
                         }
                       },

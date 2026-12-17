@@ -49,7 +49,7 @@ class SportsScreen extends StatelessWidget {
               child: const _LinkRow(
                 icon: Icons.directions_run_rounded,
                 title: '南湖跑',
-                desc: '本学期跑了几次 · 按日期查考勤',
+                desc: '次数与考勤',
               ),
             ),
             SegmentItem(
@@ -59,7 +59,7 @@ class SportsScreen extends StatelessWidget {
               child: const _LinkRow(
                 icon: Icons.monitor_heart_outlined,
                 title: '年度体测与预约',
-                desc: '健康云 / 狮山智慧体育 · 官方查询',
+                desc: '健康云 / 狮山智慧体育',
               ),
             ),
             const SizedBox(height: 24),
@@ -124,14 +124,10 @@ class SportsScreen extends StatelessWidget {
                 index: 0,
                 count: 1,
                 child: Text(
-                  '在成绩页同步后，这里会显示该学期的体育课总评。',
+                  '请先在成绩页同步成绩',
                   style: TextStyle(color: cs.onSurfaceVariant),
                 ),
               ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
-              child: Text('按课程名称与课程性质识别体育课；总评与体测各项分开展示。', style: note),
-            ),
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
@@ -140,7 +136,7 @@ class SportsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 20),
-            const SectionHeader('体育规则与通知', '体育部官方资料'),
+            const SectionHeader('体育规则与通知'),
             SegmentItem(
               index: 0,
               count: 2,
@@ -149,7 +145,7 @@ class SportsScreen extends StatelessWidget {
               child: const _LinkRow(
                 icon: Icons.campaign_rounded,
                 title: '体育部通知公告',
-                desc: '体测安排、课程考核与运动活动，以当期通知为准',
+                desc: '体测、考核与活动',
                 external: true,
               ),
             ),
@@ -258,7 +254,7 @@ class SportsOfficialScreen extends StatelessWidget {
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 16),
-          const Text('查看体测各项目成绩及官方提供的预约服务。登录和办理在学校官方页面完成。'),
+          const Text('体测成绩和预约请在学校页面办理。'),
           const SizedBox(height: 16),
           const SelectableText(
             '电脑：学校信息门户 → 生活服务 → 健康云\n手机：企业微信 → 工作台 → 狮山智慧体育',
@@ -291,7 +287,7 @@ class SportsOfficialScreen extends StatelessWidget {
             label: const Text('打开学校信息门户'),
           ),
           const SizedBox(height: 16),
-          const Text('来源：体育部官方体测通知。年度体质测试及预约在官方页面查看；体育课的体测折算明细可在体育成绩中读取。'),
+          const Text('来源：体育部体测通知'),
           TextButton(
             onPressed: () => openOfficialLink(
               context,

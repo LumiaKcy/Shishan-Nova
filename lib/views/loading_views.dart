@@ -252,9 +252,7 @@ class _SyncProgressPanelState extends State<SyncProgressPanel> {
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 250),
                     child: Text(
-                      slow
-                          ? '学校系统响应较慢，通常 10–30 秒内完成。可以停留在这里，不需要重复点击。'
-                          : '正在后台打开学校页面，读取后自动返回。',
+                      slow ? '学校系统响应较慢，通常需要 10–30 秒' : '正在读取学校页面',
                       key: ValueKey(slow),
                       style: TextStyle(
                         fontSize: 13,

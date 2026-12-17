@@ -227,7 +227,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             const EmptyState(
               icon: Icons.inventory_2_outlined,
               title: '暂无馆藏记录',
-              subtitle: '接口未提供馆藏位置和借阅状态，不代表可借。',
+              subtitle: '暂无馆藏位置和借阅状态，请到馆确认',
             ),
           for (final site in detail.sites)
             Card.outlined(
@@ -245,7 +245,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               ),
             ),
           const SizedBox(height: 12),
-          const Text('馆藏信息来自本次查询，借阅状态以图书馆现场和系统最新记录为准。'),
+          const Text('借阅状态以图书馆为准'),
         ],
       ],
     );
@@ -333,8 +333,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                       ? const Center(
                                           child: EmptyState(
                                             icon: Icons.auto_stories_outlined,
-                                            title: '馆藏详情',
-                                            subtitle: '在左侧选择图书，查看馆藏位置与借阅状态。',
+                                            title: '未选择图书',
                                           ),
                                         )
                                       : _details(),

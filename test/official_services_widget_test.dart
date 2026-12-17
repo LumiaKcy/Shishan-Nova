@@ -12,6 +12,7 @@ import 'package:shishan_campus/models/service_catalog.dart';
 import 'package:shishan_campus/models/guide_catalog.dart';
 import 'package:shishan_campus/views/guide_topics.dart';
 import 'package:shishan_campus/views/official_service_screen.dart';
+import 'package:shishan_campus/views/service_components.dart';
 import 'package:shishan_campus/theme/theme.dart';
 
 class PageWeb extends OfficialWeb {
@@ -157,7 +158,7 @@ void main() {
         for (final kind in OfficialServiceKind.values) {
           await tester.pumpWidget(page(OfficialServiceScreen(kind: kind)));
           await tester.pumpAndSettle();
-          expect(find.textContaining('官方'), findsWidgets);
+          expect(find.byType(ServiceField), findsWidgets);
           expect(tester.takeException(), isNull);
         }
         await tester.pumpWidget(const SizedBox());

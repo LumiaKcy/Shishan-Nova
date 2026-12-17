@@ -251,7 +251,7 @@ class _ClubsScreenState extends State<ClubsScreen> {
                       Expanded(
                         flex: 6,
                         child: _data.selected == null
-                            ? const Center(child: Text('选择社团查看介绍与联系信息'))
+                            ? const Center(child: Text('未选择社团'))
                             : _details(),
                       ),
                     ],

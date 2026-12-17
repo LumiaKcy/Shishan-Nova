@@ -150,7 +150,7 @@ class _OfficialClassroomsScreenState extends State<OfficialClassroomsScreen> {
               ),
           ],
           const SizedBox(height: 16),
-          const Text('结果来自学校空闲教室查询，显示本部且当前账号可查询的场地。'),
+          const Text('仅显示本部场地'),
           TextButton(
             onPressed: () => openOfficialLink(
               context,

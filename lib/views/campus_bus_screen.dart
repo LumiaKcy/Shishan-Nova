@@ -267,7 +267,7 @@ class _BusState extends State<CampusBusScreen> with WidgetsBindingObserver {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '橙色为候车站 · 点站切换，双指缩放。连线仅示意站序。',
+                    '橙色为候车站，点站切换',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: 16),
@@ -304,7 +304,7 @@ class _BusState extends State<CampusBusScreen> with WidgetsBindingObserver {
                   '沿途站点 · ${line.stops.length} 站',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
-                if (!showMap) const Text('点击站名切换候车站。车辆按最近站点归类，不代表已经到站。'),
+                if (!showMap) const Text('点站名切换候车站'),
                 for (final (i, stop) in line.stops.indexed)
                   Builder(
                     builder: (context) {
@@ -345,9 +345,7 @@ class _BusState extends State<CampusBusScreen> with WidgetsBindingObserver {
                       );
                     },
                   ),
-                const Text(
-                  '数据来自华农智慧校巴，每 5 秒刷新。定位超过 2 分钟或时间未知的车辆不在图上显示。按航向、站间距离、车速及每站约 20 秒停靠估算，非官方预报。停车、方向不明或定位超过 1 分钟时不估算。',
-                ),
+                const Text('数据来自华农智慧校巴，到站时间为估算，仅供参考。'),
               ],
             ],
           ),

@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -68,9 +70,85 @@ void main() {
       DateTime(2099, 1, 5, 7, 45).millisecondsSinceEpoch,
       DateTime(2099, 1, 6, 8).millisecondsSinceEpoch,
     ]);
+    // 晚到的提醒只补发到上课或开考前。
+    expect(events.map((e) => e['until']), [
+      DateTime(2099, 1, 5, 8).millisecondsSinceEpoch,
+      DateTime(2099, 1, 6, 9).millisecondsSinceEpoch,
+    ]);
     c.state = const UiState(restoring: false);
     c.examResult = null;
     await syncAlerts(c);
     expect(events, isEmpty);
+  });
+
+  testWidgets('reminder page shows delivery status and sends a test', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final calls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(alerts, (call) async {
+          calls.add(call.method);
+          return switch (call.method) {
+            'status' => {'exact': false, 'unrestricted': false},
+            'enable' => true,
+            _ => null,
+          };
+        });
+    await tester.pumpWidget(MaterialApp(home: ReminderPage(FakeCampus())));
+    await tester.pumpAndSettle();
+    expect(find.text('准点提醒未启用'), findsOneWidget);
+    expect(find.text('后台可能受省电限制'), findsOneWidget);
+    await tester.tap(find.text('测试提醒'));
+    await tester.pump();
+    expect(calls, containsAllInOrder(['status', 'enable', 'test']));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a custom lead time is validated, saved and rescheduled', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'courseAlerts': true});
+    List events = [];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(alerts, (call) async {
+          if (call.method == 'schedule') events = jsonDecode(call.arguments);
+          return call.method == 'status'
+              ? {'exact': true, 'unrestricted': true}
+              : null;
+        });
+    await tester.pumpWidget(MaterialApp(home: ReminderPage(FakeCampus())));
+    await tester.pumpAndSettle();
+    expect(find.text('上课前 15 分钟'), findsOneWidget);
+    expect(find.text('考试前 1 小时'), findsOneWidget);
+    await tester.tap(find.text('上课前 15 分钟'));
+    await tester.pumpAndSettle();
+    FilledButton save() =>
+        tester.widget(find.widgetWithText(FilledButton, '保存'));
+    for (final bad in ['', '0', '181']) {
+      await tester.enterText(find.byType(TextField), bad);
+      await tester.pump();
+      expect(save().onPressed, isNull, reason: bad);
+    }
+    await tester.enterText(find.byType(TextField), '25');
+    await tester.pump();
+    await tester.tap(find.text('保存'));
+    await tester.pumpAndSettle();
+    expect(find.text('上课前 25 分钟'), findsOneWidget);
+    expect(
+      events.single['at'],
+      DateTime(2099, 1, 5, 7, 35).millisecondsSinceEpoch,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  test('lead labels read naturally', () {
+    expect([15, 60, 90, 1440, 1501].map(leadLabel), [
+      '15 分钟',
+      '1 小时',
+      '1 小时 30 分钟',
+      '1 天',
+      '1 天 1 小时 1 分钟',
+    ]);
   });
 }
