@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../services/school_password_login.dart';
+import '../services/secure_storage.dart';
 import 'loading_views.dart';
 import 'school_password_form.dart';
 
@@ -84,6 +85,13 @@ class _SchoolSyncViewportState extends State<SchoolSyncViewport> {
   Timer? _poll;
   int _revision = 0;
   bool _ready = false, _submitting = false, _showSchoolLogin = false;
+  final _account = TextEditingController(), _password = TextEditingController();
+  String _error = '', _submittedAccount = '', _prefilled = '';
+
+  /// 用户自己填过内容；预填的学号不算。
+  bool get _typed =>
+      _password.text.isNotEmpty ||
+      _account.text.trim().isNotEmpty && _account.text != _prefilled;
 
   bool get _nativeLogin =>
       widget.preferNativeLogin &&
@@ -95,11 +103,41 @@ class _SchoolSyncViewportState extends State<SchoolSyncViewport> {
   void initState() {
     super.initState();
     _observeLogin();
+    unawaited(_restoreAccount());
+  }
+
+  /// 只记学号，不记密码。
+  Future<void> _restoreAccount() async {
+    try {
+      final saved = await StorageService.loadSchoolAccount();
+      if (mounted && saved != null && _account.text.isEmpty) {
+        _account.text = _prefilled = saved;
+      }
+    } catch (_) {
+      // 读不到就让用户自己填。
+    }
+  }
+
+  /// 提交后离开了认证页，说明学校已接受这次登录。
+  void _noteSuccess() {
+    if (_submittedAccount.isEmpty ||
+        widget.pageUrl.isEmpty ||
+        isSchoolAuthenticationPage(widget.pageUrl)) {
+      return;
+    }
+    final account = _submittedAccount;
+    _submittedAccount = '';
+    // 这里处于构建过程中，等这一帧结束再清空输入框。
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _password.clear();
+    });
+    unawaited(StorageService.saveSchoolAccount(account).catchError((_) {}));
   }
 
   @override
   void didUpdateWidget(SchoolSyncViewport oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _noteSuccess();
     if (widget.controller != oldWidget.controller ||
         widget.pageUrl != oldWidget.pageUrl ||
         widget.showPage != oldWidget.showPage ||
@@ -123,6 +161,26 @@ class _SchoolSyncViewportState extends State<SchoolSyncViewport> {
     _poll?.cancel();
     _revision++;
     setState(() => _showSchoolLogin = true);
+    unawaited(_carryOver());
+  }
+
+  /// 换到学校网页时把已填的内容带过去。页面可能还在加载，稍等几次。
+  Future<void> _carryOver() async {
+    if (_account.text.trim().isEmpty && !_typed) return;
+    final web = widget.controller, revision = _revision;
+    if (web == null) return;
+    for (var i = 0; i < 20; i++) {
+      try {
+        final result = await web.runJavaScriptReturningResult(
+          schoolPasswordLoginFill(_account.text.trim(), _password.text),
+        );
+        if (result.toString().contains('filled')) return;
+      } catch (_) {
+        // 页面正在跳转。
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (!mounted || revision != _revision || !_showSchoolLogin) return;
+    }
   }
 
   void _observeLogin() {
@@ -133,7 +191,10 @@ class _SchoolSyncViewportState extends State<SchoolSyncViewport> {
     var checking = false;
     _poll = Timer.periodic(const Duration(milliseconds: 300), (_) async {
       if (revision != _revision || !_nativeLogin) return;
-      if (deadline.elapsed >= const Duration(seconds: 12)) {
+      // 页面还没加载完不算超时；用户正在填写时也不抢走输入框。
+      if (widget.pageLoading) deadline.reset();
+      if (deadline.elapsed >= const Duration(seconds: 12) &&
+          (_submitting || !_typed)) {
         _openSchoolLogin();
         return;
       }
@@ -153,6 +214,15 @@ class _SchoolSyncViewportState extends State<SchoolSyncViewport> {
             }
           case 'challenge' || 'unavailable':
             _openSchoolLogin();
+          case _ when status.startsWith('rejected'):
+            _poll?.cancel();
+            final reason = status.split(':').skip(1).join(':').trim();
+            setState(() {
+              _ready = true;
+              _submitting = false;
+              _submittedAccount = '';
+              _error = reason.isEmpty ? '登录未通过，请核对学号和密码' : reason;
+            });
         }
       } catch (_) {
         // A redirect can interrupt JavaScript while a page is changing.
@@ -165,7 +235,11 @@ class _SchoolSyncViewportState extends State<SchoolSyncViewport> {
   Future<void> _submit(String account, String password) async {
     if (!_nativeLogin || !_ready || _submitting) return;
     widget.onSubmitted?.call();
-    setState(() => _submitting = true);
+    _submittedAccount = account;
+    setState(() {
+      _submitting = true;
+      _error = '';
+    });
     final revision = _revision;
     try {
       final result = await widget.controller!.runJavaScriptReturningResult(
@@ -186,6 +260,8 @@ class _SchoolSyncViewportState extends State<SchoolSyncViewport> {
   void dispose() {
     _revision++;
     _poll?.cancel();
+    _account.dispose();
+    _password.dispose();
     super.dispose();
   }
 
@@ -213,6 +289,9 @@ class _SchoolSyncViewportState extends State<SchoolSyncViewport> {
         if (form)
           SchoolPasswordForm(
             key: const ValueKey('school-form'),
+            account: _account,
+            password: _password,
+            error: _error,
             ready:
                 _ready &&
                 _nativeLogin &&

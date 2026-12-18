@@ -59,7 +59,7 @@ void main() {
         expect(find.text('全部校园服务'), findsNothing);
         tester.view.physicalSize = const Size(390, 844);
         await tester.pumpAndSettle();
-        expect(find.text('账号与隐私'), findsOneWidget);
+        expect(find.text('账号与设置'), findsOneWidget);
         await tester.pageBack();
         await tester.pumpAndSettle();
         expect(find.byTooltip('我的'), findsOneWidget);

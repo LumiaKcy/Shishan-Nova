@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import 'official_timetable_reader.dart';
@@ -67,6 +68,18 @@ class SchoolPortal extends ChangeNotifier {
     loading = false;
     url = error = '';
     notifyListeners();
+    unawaited(_persistSession());
+  }
+
+  /// 系统隔一段时间才把登录状态写入存储，刚登录就划掉应用会丢，这里立即写入。
+  Future<void> _persistSession() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      await const MethodChannel('dev.shishan.campus/official_session')
+          .invokeMethod<void>('flush');
+    } catch (_) {
+      // 写入失败时，系统仍会稍后自行保存。
+    }
   }
 
   Future<void> start({bool retry = false}) async {

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'components.dart';
 import 'official_links.dart';
 import 'adaptive_layout.dart';
 
@@ -168,80 +169,54 @@ class _Charging extends State<Charging> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
               children: [
                 if (source != null)
-                  Container(
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      color: cs.primary,
-                      borderRadius: BorderRadius.circular(26),
-                    ),
-                    child: Stack(
+                  HeroCard(
+                    glyph: Icons.ev_station_rounded,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Positioned(
-                          right: -20,
-                          bottom: -30,
-                          child: Icon(
-                            Icons.ev_station_rounded,
-                            size: 158,
-                            color: cs.onPrimary.withValues(alpha: .11),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
-                          child: DefaultTextStyle(
-                            style: Theme.of(context).textTheme.bodyMedium!
-                                .copyWith(color: cs.onPrimary),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(
-                                      Icons.bolt_rounded,
-                                      color: cs.onPrimary,
-                                      size: 20,
-                                    ),
-                                    Expanded(
-                                      child: Text(
-                                        q.trim().isNotEmpty
-                                            ? '匹配结果'
-                                            : zone == '全部'
-                                            ? '全校空位'
-                                            : zone,
-                                      ),
-                                    ),
-                                    Text('$time 查询'),
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                Wrap(
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  spacing: 10,
-                                  children: [
-                                    Text(
-                                      '${freeCount(devices)}',
-                                      style: const TextStyle(
-                                        fontSize: 44,
-                                        fontWeight: FontWeight.w800,
-                                        height: 1.15,
-                                      ),
-                                    ),
-                                    const Text(
-                                      '个空闲插孔',
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  '${groups.length} 个地点  ·  ${devices.length} 台设备',
-                                ),
-                              ],
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.bolt_rounded,
+                              color: cs.onPrimaryContainer,
+                              size: 20,
                             ),
-                          ),
+                            Expanded(
+                              child: Text(
+                                q.trim().isNotEmpty
+                                    ? '匹配结果'
+                                    : zone == '全部'
+                                    ? '全校空位'
+                                    : zone,
+                              ),
+                            ),
+                            Text('$time 查询'),
+                          ],
                         ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 10,
+                          children: [
+                            Text(
+                              '${freeCount(devices)}',
+                              style: const TextStyle(
+                                fontSize: 44,
+                                fontWeight: FontWeight.w800,
+                                height: 1.15,
+                              ),
+                            ),
+                            const Text(
+                              '个空闲插孔',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text('${groups.length} 个地点  ·  ${devices.length} 台设备'),
                       ],
                     ),
                   ),

@@ -10,6 +10,7 @@ import 'package:intl/intl.dart' show DateFormat;
 
 import '../services/live_bus.dart';
 import 'adaptive_layout.dart';
+import 'components.dart';
 
 class CampusBusScreen extends StatefulWidget {
   const CampusBusScreen({super.key, this.client});
@@ -179,70 +180,61 @@ class _BusState extends State<CampusBusScreen> with WidgetsBindingObserver {
                   },
                 ),
                 const SizedBox(height: 10),
-                Card.filled(
-                  margin: EdgeInsets.zero,
-                  color: cs.primaryContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    // 卡片默认用深色正文，压在华农绿上看不清，整块改用配套的浅色。
-                    child: DefaultTextStyle(
-                      style: Theme.of(context).textTheme.bodyMedium!
-                          .copyWith(color: cs.onPrimaryContainer),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const Text(
-                            '预计到站 · 本机估算',
-                            style: TextStyle(fontWeight: FontWeight.w500),
+                HeroCard(
+                  glyph: Icons.directions_bus_rounded,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text(
+                        '预计到站 · 本机估算',
+                        style: TextStyle(fontWeight: FontWeight.w500),
+                      ),
+                      const SizedBox(height: 6),
+                      if (predictions.isEmpty)
+                        Text(
+                          failed
+                              ? '等待定位恢复'
+                              : updated == null
+                              ? '正在获取车辆位置'
+                              : '暂无可估算的来车',
+                          style: const TextStyle(
+                            fontSize: 22,
+                            height: 1.27,
+                            fontWeight: FontWeight.bold,
                           ),
-                          const SizedBox(height: 6),
-                          if (predictions.isEmpty)
+                        ),
+                      for (final a in predictions)
+                        Wrap(
+                          spacing: 12,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
                             Text(
-                              failed
-                                  ? '等待定位恢复'
-                                  : updated == null
-                                  ? '正在获取车辆位置'
-                                  : '暂无可估算的来车',
+                              '约 ${a.minutes} 分钟',
                               style: const TextStyle(
-                                fontSize: 22,
-                                height: 1.27,
+                                fontSize: 24,
+                                height: 1.33,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
-                          for (final a in predictions)
-                            Wrap(
-                              spacing: 12,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(
-                                  '约 ${a.minutes} 分钟',
-                                  style: const TextStyle(
-                                    fontSize: 24,
-                                    height: 1.33,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                Text(
-                                  '${a.car.name} → ${a.toward}',
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          if (updated != null) ...[
-                            const SizedBox(height: 6),
                             Text(
-                              '${live.length} 辆有近期定位 · ${date.format(updated!)} 更新',
+                              '${a.car.name} → ${a.toward}',
                               style: const TextStyle(
-                                fontFeatures: [FontFeature.tabularFigures()],
+                                fontSize: 16,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ],
-                        ],
-                      ),
-                    ),
+                        ),
+                      if (updated != null) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          '${live.length} 辆有近期定位 · ${date.format(updated!)} 更新',
+                          style: const TextStyle(
+                            fontFeatures: [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
                 const SizedBox(height: 12),

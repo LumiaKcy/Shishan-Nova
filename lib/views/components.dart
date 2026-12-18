@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'school_calendar_screen.dart';
 
 import 'package:flutter/material.dart';
@@ -87,14 +89,62 @@ class StatusPill extends StatelessWidget {
   }
 }
 
+/// 在大色块右下角衬一个淡色大图标，略微出界；外层负责按圆角裁切。
+class CardGlyph extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final Widget child;
+
+  const CardGlyph({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.passthrough,
+    children: [
+      Positioned.fill(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // 矮卡片里图标跟着缩小，避免只剩半截看不出是什么。
+            final size = math.min(158.0, constraints.maxHeight * 1.06);
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  right: -size * .13,
+                  bottom: -size * .19,
+                  child: Icon(
+                    icon,
+                    size: size,
+                    color: color.withValues(alpha: .11),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+      child,
+    ],
+  );
+}
+
 class HeroCard extends StatelessWidget {
   final Widget child;
+
+  /// 右下角的淡色大图标，不传则不显示。
+  final IconData? glyph;
   final Tone tone;
   final VoidCallback? onClick;
 
   const HeroCard({
     super.key,
     required this.child,
+    this.glyph,
     this.tone = Tone.primary,
     this.onClick,
   });
@@ -128,9 +178,11 @@ class HeroCard extends StatelessWidget {
         break;
     }
 
+    Widget body = Padding(padding: const EdgeInsets.all(20), child: child);
+    if (glyph != null) body = CardGlyph(icon: glyph!, color: fg, child: body);
     final card = Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(24),
@@ -139,7 +191,7 @@ class HeroCard extends StatelessWidget {
         style: Theme.of(context).textTheme.bodyMedium!.copyWith(color: fg),
         child: IconTheme(
           data: IconThemeData(color: fg),
-          child: child,
+          child: body,
         ),
       ),
     );

@@ -72,6 +72,15 @@ class MainActivity : FlutterActivity() {
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "dev.shishan.campus/official_session")
             .setMethodCallHandler { call, result ->
+                if (call.method == "flush") {
+                    try {
+                        CookieManager.getInstance().flush()
+                        result.success(null)
+                    } catch (error: RuntimeException) {
+                        result.error("flush_failed", "School session was not saved", null)
+                    }
+                    return@setMethodCallHandler
+                }
                 if (call.method != "clear") {
                     result.notImplemented()
                     return@setMethodCallHandler

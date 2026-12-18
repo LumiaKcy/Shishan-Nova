@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shishan_campus/views/campus_bus_screen.dart';
+import 'package:shishan_campus/views/components.dart';
 import 'package:shishan_campus/services/live_bus.dart';
 
 void main() {
@@ -153,12 +154,14 @@ void main() {
     // 绿色到站卡里的每行文字都用与底色配套的浅色。
     final card = find.ancestor(
       of: find.text('预计到站 · 本机估算'),
-      matching: find.byType(Card),
+      matching: find.byType(HeroCard),
     );
     final scheme = Theme.of(tester.element(card)).colorScheme;
     for (final text in tester.widgetList<RichText>(
       find.descendant(of: card, matching: find.byType(RichText)),
     )) {
+      // 右下角的淡色图标只是衬底，不算文字。
+      if (text.text.style?.fontFamily == 'MaterialIcons') continue;
       expect(text.text.style?.color, scheme.onPrimaryContainer);
     }
     expect(find.text('站点图'), findsOneWidget);

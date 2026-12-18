@@ -124,6 +124,7 @@ class TodayScreen extends StatelessWidget {
         : (remaining.isEmpty ? '' : todayCourses[remaining.first].name);
 
     final overview = HeroCard(
+      glyph: Icons.calendar_month_rounded,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

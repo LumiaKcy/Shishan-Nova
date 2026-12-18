@@ -99,7 +99,7 @@ class _CourseCatalogScreenState extends State<CourseCatalogScreen> {
           children: [
             // ─── Summary Hero Card ───
             HeroCard(
-              tone: Tone.secondary,
+              glyph: Icons.menu_book_rounded,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -134,14 +134,14 @@ class _CourseCatalogScreenState extends State<CourseCatalogScreen> {
                             vertical: 8,
                           ),
                           decoration: BoxDecoration(
-                            color: cs.onSecondaryContainer,
+                            color: cs.onPrimaryContainer,
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Text(
                             '${totalCredits.toStringAsFixed(1)} 学分',
                             style: TextStyle(
                               fontWeight: FontWeight.bold,
-                              color: cs.secondaryContainer,
+                              color: cs.primaryContainer,
                             ),
                           ),
                         ),

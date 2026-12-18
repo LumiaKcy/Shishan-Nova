@@ -138,6 +138,7 @@ class _CampusCardScreenState extends State<CampusCardScreen> {
   ) {
     final tt = Theme.of(context).textTheme;
     return HeroCard(
+      glyph: Icons.credit_card_rounded,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

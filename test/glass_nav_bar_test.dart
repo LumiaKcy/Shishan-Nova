@@ -347,7 +347,7 @@ void main() {
     expect(tester.widget<GlassNavBar>(bar).tabs.length, 3);
     await tester.tap(find.byTooltip('我的'));
     await tester.pumpAndSettle();
-    expect(find.text('账号与隐私'), findsOneWidget);
+    expect(find.text('账号与设置'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(tester.widget<GlassNavBar>(bar).selectedIndex, 1);

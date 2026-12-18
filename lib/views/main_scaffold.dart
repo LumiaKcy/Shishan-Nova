@@ -78,7 +78,7 @@ class _MainScaffoldState extends State<MainScaffold> {
                   '我的',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
-                Text('账号与隐私', style: TextStyle(fontSize: 12)),
+                Text('账号与设置', style: TextStyle(fontSize: 12)),
               ],
             ),
           ),

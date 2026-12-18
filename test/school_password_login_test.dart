@@ -29,14 +29,18 @@ void main() {
     },
   );
 
-  testWidgets('native form submits once per action and clears the password', (
+  testWidgets('native form submits once per action and keeps what was typed', (
     tester,
   ) async {
     final submitted = <(String, String)>[];
+    final account = TextEditingController();
+    final password = TextEditingController();
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
           body: SchoolPasswordForm(
+            account: account,
+            password: password,
             ready: true,
             submitting: false,
             onSubmit: (account, password) => submitted.add((account, password)),
@@ -54,12 +58,11 @@ void main() {
     await tester.tap(find.text('登录'));
     await tester.pump();
     expect(submitted, [('example', ' Test password ')]);
-    expect(
-      tester
-          .widget<EditableText>(find.byType(EditableText).last)
-          .controller
-          .text,
-      isEmpty,
-    );
+    // 登录没通过时要能直接改，不能让人重填。
+    expect(account.text, '  example  ');
+    expect(password.text, ' Test password ');
+    await tester.pumpWidget(const SizedBox());
+    account.dispose();
+    password.dispose();
   });
 }

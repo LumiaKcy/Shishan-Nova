@@ -35,6 +35,30 @@ String schoolPasswordLoginStatus(String url) =>
 String schoolPasswordLoginSubmit(String url, String account, String password) =>
     '($_passwordComponent)(${jsonEncode(url)},${jsonEncode([account, password])})';
 
+/// 必须改用学校网页时（要图片验证码等），把已经填好的内容带过去，不用重填。
+/// 只写入学校统一认证页自己的输入框，不提交。
+String schoolPasswordLoginFill(String account, String password) =>
+    '($_fillInputs)(${jsonEncode([account, password])})';
+
+const _fillInputs = r'''
+(credentials) => {
+  if (location.origin !== 'https://cas-paas.hzau.edu.cn' ||
+      location.pathname !== '/cas/login') return 'waiting';
+  const form = document.getElementById('fm1Input');
+  const username = form?.querySelector('input[name="username"]');
+  const password = form?.querySelector('input[name="password"][type="password"]');
+  if (!username || !password) return 'waiting';
+  const fill = (input, value) => {
+    if (!value) return;
+    input.value = value;
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+  };
+  fill(username, credentials[0]);
+  fill(password, credentials[1]);
+  return 'filled';
+}
+''';
+
 // Use the school's existing mobile button or desktop Vue callback. Both run
 // the CAS page's own encryption, form submission and MFA handling.
 const _passwordComponent = r'''
@@ -72,8 +96,18 @@ const _passwordComponent = r'''
   }
   if (window.casServerCaptchaShow !== false ||
       (!mobileReady && component.isCaptchaShow !== false) ||
-      parent.guardDialogVisible || window.loginError?.hasErrors) {
+      parent.guardDialogVisible) {
     return 'challenge';
+  }
+  if (window.loginError?.hasErrors) {
+    // 只有手机版页面能原样重试；网页版交回学校页面处理。
+    if (!mobileReady) return 'challenge';
+    if (!credentials) {
+      // 刚重新提交、页面还没跳转时，读到的是上一次的错误。
+      if (window.__shishanSubmitted) return 'waiting';
+      const message = window.loginError.errors?.[0];
+      return 'rejected:' + (typeof message === 'string' ? message : '');
+    }
   }
   if (credentials) {
     if (mobileReady) {
@@ -81,6 +115,7 @@ const _passwordComponent = r'''
       if (remember) remember.checked = false;
       const rememberMe = form.elements.namedItem('rememberMe');
       if (rememberMe) rememberMe.checked = false;
+      window.__shishanSubmitted = true;
       username.value = credentials[0];
       password.value = credentials[1];
       try {

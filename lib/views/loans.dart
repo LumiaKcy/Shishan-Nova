@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../controllers/campus_controller.dart';
+import 'components.dart';
 import 'school_account_screen.dart';
 
 class Loans {
@@ -120,28 +121,25 @@ class _LoanState extends State<LoanScreen> {
                 ),
               ] else ...[
                 if (widget.controller.state.demo) const Text('演示数据'),
-                Card.filled(
-                  color: theme.colorScheme.primaryContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(22),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '在借 ${data.count} 册',
-                          style: theme.textTheme.headlineMedium?.copyWith(
-                            color: theme.colorScheme.onPrimaryContainer,
-                          ),
+                HeroCard(
+                  glyph: Icons.auto_stories_rounded,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '在借 ${data.count} 册',
+                        style: theme.textTheme.headlineMedium?.copyWith(
+                          color: theme.colorScheme.onPrimaryContainer,
                         ),
-                        const SizedBox(height: 12),
-                        Text(
-                          '逾期 ${data.overdue == null ? "—" : "${data.overdue} 册"}    ·    欠费 ${data.fee == null ? "—" : "¥${data.fee}"}',
-                          style: TextStyle(
-                            color: theme.colorScheme.onPrimaryContainer,
-                          ),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        '逾期 ${data.overdue == null ? "—" : "${data.overdue} 册"}    ·    欠费 ${data.fee == null ? "—" : "¥${data.fee}"}',
+                        style: TextStyle(
+                          color: theme.colorScheme.onPrimaryContainer,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 22),

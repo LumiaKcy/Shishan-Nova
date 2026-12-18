@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../controllers/campus_controller.dart';
 
+import '../services/school_password_login.dart';
 import '../services/school_portal.dart';
 import 'school_sync_viewport.dart';
 
@@ -42,6 +43,30 @@ class _SchoolAccountScreenState extends State<SchoolAccountScreen> {
   late bool _checkingExisting;
   bool _submitted = false;
 
+  // 学校登录会先经过几个中间页。停稳之前一直保留表单，
+  // 否则用户填到一半表单会被撤掉、键盘收起。
+  bool _settled = false;
+  Timer? _settle;
+
+  void _trackRedirects() {
+    if (portal.phase != PortalPhase.login) {
+      _settle?.cancel();
+      if (portal.phase == PortalPhase.failed) _settled = false;
+      return;
+    }
+    if (_settled) return;
+    _settle?.cancel();
+    if (portal.loading) return;
+    if (supportsSchoolPasswordLogin(portal.url)) {
+      _settled = true;
+    } else {
+      // 真停在别的认证页（如短信验证）时，才把网页交给用户。
+      _settle = Timer(const Duration(milliseconds: 2500), () {
+        if (mounted) setState(() => _settled = true);
+      });
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -57,6 +82,7 @@ class _SchoolAccountScreenState extends State<SchoolAccountScreen> {
 
   void _changed() {
     if (!mounted || _returning) return;
+    _trackRedirects();
     if (portal.phase == PortalPhase.login && !portal.loading) {
       _checkingExisting = false;
     }
@@ -71,6 +97,7 @@ class _SchoolAccountScreenState extends State<SchoolAccountScreen> {
 
   @override
   void dispose() {
+    _settle?.cancel();
     portal.removeListener(_changed);
     portal.foreground = false;
     if (!_returning && portal.phase != PortalPhase.connected) {
@@ -108,7 +135,10 @@ class _SchoolAccountScreenState extends State<SchoolAccountScreen> {
                 onSubmitted: () {
                   _submitted = true;
                 },
-                prepareLogin: !checking && portal.phase != PortalPhase.login,
+                prepareLogin:
+                    !checking &&
+                    (portal.phase != PortalPhase.login ||
+                        !_settled && !_submitted),
                 status: _submitted ? '正在确认登录结果' : '正在核验已有登录状态',
                 pageUrl: portal.url,
                 pageLoading: portal.loading,

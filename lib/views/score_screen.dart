@@ -114,6 +114,7 @@ class ScoreScreen extends StatelessWidget {
 
           // ─── GPA Hero Card ───
           HeroCard(
+            glyph: Icons.grade_rounded,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

@@ -118,6 +118,7 @@ class _OfficialPowerScreenState extends State<OfficialPowerScreen> {
               children: [
                 if (value != null) ...[
                   HeroCard(
+                    glyph: Icons.bolt_rounded,
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [

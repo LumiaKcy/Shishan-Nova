@@ -26,6 +26,11 @@ class StorageService {
   static Future<void> rememberPortal() =>
       _storage.write(key: 'portal_history', value: '1');
   static Future<void> forgetPortal() => _storage.delete(key: 'portal_history');
+  /// 上次登录成功的学校账号，只用来预填，不含密码。
+  static Future<String?> loadSchoolAccount() =>
+      _storage.read(key: 'school_login_account');
+  static Future<void> saveSchoolAccount(String value) =>
+      _storage.write(key: 'school_login_account', value: value);
   static Future<bool> hasEntered() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getBool('campus_entered') ??

@@ -60,6 +60,7 @@ class AccountScreen extends StatelessWidget {
       children: [
         // ─── Account Hero Card ───
         HeroCard(
+          glyph: Icons.badge_rounded,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -116,6 +117,11 @@ class AccountScreen extends StatelessWidget {
                 ),
               if (state.demo)
                 TextButton(
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context)
+                        .colorScheme
+                        .onPrimaryContainer,
+                  ),
                   onPressed: () {
                     Navigator.of(context).pop();
                     controller.leaveDemo();
@@ -203,19 +209,6 @@ class AccountScreen extends StatelessWidget {
           ),
         const SizedBox(height: 20),
 
-        // ─── Privacy & Security Promises ───
-        const SectionHeader('隐私'),
-        ...[
-          const _PromiseItem(icon: Icons.key_rounded, title: '密码', desc: '不保存'),
-          const _PromiseItem(
-            icon: Icons.phone_android_rounded,
-            title: '数据',
-            desc: '只存在本机，退出账号时清除',
-          ),
-        ].asMap().entries.map(
-          (e) => SegmentItem(index: e.key, count: 2, child: e.value),
-        ),
-
         // ─── Logout Button ───
         if (!state.demo) ...[
           const SizedBox(height: 24),
@@ -263,56 +256,6 @@ class AccountScreen extends StatelessWidget {
           '狮山日日新 $appVersion',
           style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
           textAlign: TextAlign.center,
-        ),
-      ],
-    );
-  }
-}
-
-class _PromiseItem extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String desc;
-
-  const _PromiseItem({
-    required this.icon,
-    required this.title,
-    required this.desc,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: cs.primaryContainer,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(icon, size: 20, color: cs.onPrimaryContainer),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                desc,
-                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-              ),
-            ],
-          ),
         ),
       ],
     );

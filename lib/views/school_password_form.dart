@@ -3,11 +3,20 @@ import 'package:flutter/material.dart';
 class SchoolPasswordForm extends StatefulWidget {
   const SchoolPasswordForm({
     super.key,
+    required this.account,
+    required this.password,
     required this.ready,
     required this.submitting,
     required this.onSubmit,
     required this.onOpenPage,
+    this.error = '',
   });
+
+  /// 由外层保管，表单被进度页或学校网页临时替换时，填好的内容不会丢。
+  final TextEditingController account, password;
+
+  /// 学校返回的登录失败原因。
+  final String error;
 
   final bool ready;
   final bool submitting;
@@ -20,8 +29,6 @@ class SchoolPasswordForm extends StatefulWidget {
 
 class _SchoolPasswordFormState extends State<SchoolPasswordForm> {
   final _form = GlobalKey<FormState>();
-  final _account = TextEditingController();
-  final _password = TextEditingController();
   bool _obscure = true;
 
   void _submit() {
@@ -29,16 +36,7 @@ class _SchoolPasswordFormState extends State<SchoolPasswordForm> {
       return;
     }
     FocusScope.of(context).unfocus();
-    final password = _password.text;
-    _password.clear();
-    widget.onSubmit(_account.text.trim(), password);
-  }
-
-  @override
-  void dispose() {
-    _account.dispose();
-    _password.dispose();
-    super.dispose();
+    widget.onSubmit(widget.account.text.trim(), widget.password.text);
   }
 
   @override
@@ -60,7 +58,7 @@ class _SchoolPasswordFormState extends State<SchoolPasswordForm> {
                 ),
                 const SizedBox(height: 20),
                 TextFormField(
-                  controller: _account,
+                  controller: widget.account,
                   decoration: const InputDecoration(
                     labelText: '学校账号',
                     border: OutlineInputBorder(),
@@ -74,7 +72,7 @@ class _SchoolPasswordFormState extends State<SchoolPasswordForm> {
                 ),
                 const SizedBox(height: 14),
                 TextFormField(
-                  controller: _password,
+                  controller: widget.password,
                   decoration: InputDecoration(
                     labelText: '密码',
                     border: const OutlineInputBorder(),
@@ -97,6 +95,15 @@ class _SchoolPasswordFormState extends State<SchoolPasswordForm> {
                   validator: (text) =>
                       text?.isNotEmpty == true ? null : '请输入密码',
                 ),
+                if (widget.error.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    widget.error,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 20),
                 FilledButton(
                   onPressed: widget.ready && !widget.submitting
